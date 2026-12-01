@@ -106,16 +106,16 @@ flowchart TD
     A["DecodeTorrent(Filename)"] --> R["ResetDecodedState<br/>(nothing of a previous torrent may stay)"]
     R --> L["Load the file in FMemoryStream<br/>(fmShareDenyWrite, UTF-8 file name)"]
     L --> P["TBEncoded.Create(stream)"]
-    P --> D{"root is a dictionary<br/>and has 'info' ?"}
+    P --> D{"root is a dictionary<br/>and has an 'info' dictionary ?"}
     D -- no --> X["return False<br/>ResetDecodedState"]
-    D -- yes --> E["Encode 'info' once to a string<br/>(reused for both hashes)"]
-    E --> V1{"'info.pieces' present?"}
-    V1 -- yes --> H1["InfoHash_V1 = SHA1(info)<br/>TorrentVersion = tv_V1"]
+    D -- yes --> V1{"'info.pieces' present?"}
+    V1 -- yes --> H1["TorrentVersion = tv_V1"]
     V1 -- no --> V2
     H1 --> V2{"'info.file tree' present?"}
-    V2 -- yes --> H2["InfoHash_V2 = SHA256(info)<br/>V1 + V2 = tv_Hybrid, else tv_V2"]
-    V2 -- no --> A2
-    H2 --> A2["GetAnnounceList<br/>(fills TrackerList)"]
+    V2 -- yes --> H2["V1 + V2 = tv_Hybrid, else tv_V2"]
+    V2 -- no --> HD
+    H2 --> HD["FInfoHashDirty := True<br/>(hashes are calculated when read)"]
+    HD --> A2["GetAnnounceList<br/>(fills TrackerList)"]
     A2 --> F{"TorrentVersion"}
     F -- tv_V1 --> F1["GetFileList_V1"]
     F -- tv_V2 --> F2["GetFileList_V2"]
@@ -136,7 +136,7 @@ Facts to remember:
 
 - **Version detection:** V1 = `info.pieces` exists. V2 = `info.file tree` exists. Both = hybrid. For a hybrid torrent the GUI shows only the V2 hash.
 - **Info hash:** SHA1 (`SHA1` unit of FPC) of the *re-encoded* `info` dictionary for V1, SHA256 (`DCPsha256` from the submodule) for V2. Because `Encode` keeps the order of keys, this equals the hash of the original bytes for a normal torrent.
-- **The hash is lazy after a change.** `RemovePrivateTorrentFlag`, `InfoSourceRemove` and friends set `FInfoHashDirty`. The `InfoHash_V1` / `InfoHash_V2` getters call `RefreshInfoHashes`, which recomputes the hashes only when someone reads them.
+- **The hash is lazy.** A decode only sets `FInfoHashDirty`, and so do `RemovePrivateTorrentFlag`, `InfoSourceRemove` and friends. The `InfoHash_V1` / `InfoHash_V2` getters call `RefreshInfoHashes`, which encodes `info` once and calculates both hashes only when someone reads them. Console mode and the update of the torrent files never read them: hashing a big `info` costs more than the decode itself.
 - **A failed decode resets everything** (`ResetDecodedState`). There is never a half decoded torrent, and no pointer into a freed tree.
 - **The file list** is only for display: file names, lengths, the total size (padding files are not counted) and the padding flag. It is not used for the tracker update.
 - A torrent without any file list and without `info.length` is rejected.

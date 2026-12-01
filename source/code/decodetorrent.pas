@@ -72,9 +72,6 @@ type
     function DecodeTorrent: boolean; overload;
     procedure ResetDecodedState;
 
-    function isPresentInfoPieces_V1(const EncodedInfo: utf8string): boolean;
-    function isPresentInfoFileTree_V2(const EncodedInfo: utf8string): boolean;
-
     function GetSha256(const Source: utf8string): utf8string;
     function GetInfoHash_V1: utf8string;
     function GetInfoHash_V2: utf8string;
@@ -636,8 +633,6 @@ begin
 end;
 
 function TDecodeTorrent.DecodeTorrent: boolean;
-var
-  EncodedInfo: utf8string;
 begin
   Result := False;
   try
@@ -649,24 +644,26 @@ begin
     if FBEncoded.Format <> befDictionary then
       exit; //error
 
-    //torrent MUST have 'info'
+    //torrent MUST have an 'info' dictionary
     FBEncoded_Info := FBEncoded.ListData.FindElement(BK_INFO);
-    if not assigned(FBEncoded_Info) then
+    if not assigned(FBEncoded_Info) or (FBEncoded_Info.Format <> befDictionary) then
       exit; //error
 
     // Is this V1,V2 or hybrid torrent type?
-    // Encode 'info' once and reuse it for both hashes: a hybrid torrent's
-    // 'pieces' data can be huge, so encoding it twice just to hash it is wasteful.
-    EncodedInfo := '';
-    TBEncoded.Encode(FBEncoded_Info, EncodedInfo);
-    if isPresentInfoPieces_V1(EncodedInfo) then FTorrentVersion := tv_V1;
-    if isPresentInfoFileTree_V2(EncodedInfo) then
+    // 'info.pieces' is present in every V1 torrent, single file and multi file.
+    if assigned(FBEncoded_Info.ListData.FindElement(BK_PIECES)) then
+      FTorrentVersion := tv_V1;
+    if assigned(FBEncoded_Info.ListData.FindElement(BK_FILE_TREE)) then
     begin
       if FTorrentVersion = tv_V1 then
         FTorrentVersion := tv_Hybrid
       else
         FTorrentVersion := tv_V2;
     end;
+
+    //The info hashes are calculated when they are read. Console mode and the update of the
+    //torrent files never read them, and hashing a big 'info' costs more than the decode itself.
+    FInfoHashDirty := True;
 
     //Accept torrent only when there is no issue in reading AnnounceList and file list
     if GetAnnounceList then
@@ -704,48 +701,6 @@ begin
   end;
 end;
 
-function TDecodeTorrent.isPresentInfoPieces_V1(const EncodedInfo: utf8string): boolean;
-var
-  Info: TBEncoded;
-begin
-  try
-    // 'info.pieces' is present in every V1 torrent, single file and multi file.
-    Info := FBEncoded_Info.ListData.FindElement(BK_PIECES);
-    Result := assigned(info);
-    if Result then
-    begin
-      FInfoHash_V1 := UpperCase(SHA1Print(SHA1String(EncodedInfo)));
-    end
-    else
-    begin
-      FInfoHash_V1 := 'N/A';
-    end;
-  except
-    Result := False;
-  end;
-end;
-
-function TDecodeTorrent.isPresentInfoFileTree_V2(const EncodedInfo: utf8string): boolean;
-var
-  Info: TBEncoded;
-begin
-  try
-    {find 'info.file tree' }
-    Info := FBEncoded_Info.ListData.FindElement(BK_FILE_TREE);
-    Result := assigned(info);
-    if Result then
-    begin
-      FInfoHash_V2 := UpperCase(GetSha256(EncodedInfo));
-    end
-    else
-    begin
-      FInfoHash_V2 := 'N/A';
-    end;
-  except
-    Result := False;
-  end;
-end;
-
 function TDecodeTorrent.GetSha256(const Source: utf8string): utf8string;
 var
   Hash: TDCP_sha256;
@@ -772,7 +727,8 @@ procedure TDecodeTorrent.RefreshInfoHashes;
 var
   EncodedInfo: utf8string;
 begin
-  //'info' was changed (private flag, source). Calculate the hashes again, only when they are read.
+  //Calculated on the first read after a decode, and again after 'info' was changed
+  //(private flag, source). Encode 'info' once and use it for both hashes.
   if not FInfoHashDirty then
     Exit;
   FInfoHashDirty := False;
@@ -780,8 +736,16 @@ begin
     Exit;
   EncodedInfo := '';
   TBEncoded.Encode(FBEncoded_Info, EncodedInfo);
-  isPresentInfoPieces_V1(EncodedInfo);
-  isPresentInfoFileTree_V2(EncodedInfo);
+
+  if assigned(FBEncoded_Info.ListData.FindElement(BK_PIECES)) then
+    FInfoHash_V1 := UpperCase(SHA1Print(SHA1String(EncodedInfo)))
+  else
+    FInfoHash_V1 := 'N/A';
+
+  if assigned(FBEncoded_Info.ListData.FindElement(BK_FILE_TREE)) then
+    FInfoHash_V2 := UpperCase(GetSha256(EncodedInfo))
+  else
+    FInfoHash_V2 := 'N/A';
 end;
 
 function TDecodeTorrent.GetInfoHash_V1: utf8string;
