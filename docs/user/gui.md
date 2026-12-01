@@ -107,7 +107,7 @@ A grid with the trackers found inside **all** the loaded torrent files (every tr
 | Column | Meaning |
 |:-------|:--------|
 | **Keep** | Checkbox. A checked tracker is kept (and added to all torrent files). An unchecked tracker is removed from all torrent files. |
-| **Online status** | Only visible after the status is downloaded from newTrackon (menu *Online Check*). See below. |
+| **Online status** | Only visible after the status is downloaded from newTrackon (menu *Online Check*). See below. The download does not change the *Keep* checkboxes. |
 | **Tracker URL** | The URL. |
 
 A tracker with a wrong URL format is **unchecked by default** (for example a URL without `/announce`, unless Skip Announce Check is on).

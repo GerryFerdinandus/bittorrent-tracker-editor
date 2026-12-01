@@ -46,6 +46,9 @@ type
     //must be called if the tracker list is updated
     procedure UpdateView;
 
+    //Writes the online status of every row again. The rows and the Keep checkboxes stay.
+    procedure UpdateStatusColumn;
+
     function DownloadTrackers_All_Live_Stable: boolean;
 
     //Submit tracker to newTrackon via http POST
@@ -79,7 +82,8 @@ end;
 function TControllerTrackerListOnline.DownloadTrackers_All_Live_Stable: boolean;
 begin
   Result := FNewTrackon.Download_All_Live_Stable;
-  UpdateView;
+  //Only the status changes. UpdateView would reset the Keep choices of the user.
+  UpdateStatusColumn;
   ShowTrackerStatus(Result);
 end;
 
@@ -212,6 +216,23 @@ begin
   FStringGridTorrentURL.AutoSizeColumns;
 
   FStringGridTorrentURL.EndUpdate;
+end;
+
+procedure TControllerTrackerListOnline.UpdateStatusColumn;
+var
+  i: integer;
+begin
+  FStringGridTorrentURL.BeginUpdate;
+  try
+    for i := 0 to Count - 1 do
+      FStringGridTorrentURL.Cells[1, i + FStringGridTorrentURL.FixedRows] :=
+        FTrackerListOnline.TrackerListOnlineStatusToString(TrackerStatus(i));
+
+    //make sure all text are fit inside the columns
+    FStringGridTorrentURL.AutoSizeColumns;
+  finally
+    FStringGridTorrentURL.EndUpdate;
+  end;
 end;
 
 end.
