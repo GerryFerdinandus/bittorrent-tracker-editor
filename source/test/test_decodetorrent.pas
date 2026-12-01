@@ -94,6 +94,9 @@ type
     procedure Test_SaveTorrent_Keeps_Permissions_Of_Original;
     procedure Test_SaveTorrent_Keeps_Symlink_And_Updates_Target;
     {$ENDIF}
+    {$IFDEF WINDOWS}
+    procedure Test_SaveTorrent_Keeps_Attributes_Of_Original;
+    {$ENDIF}
   end;
 
 implementation
@@ -1235,6 +1238,40 @@ begin
     RemoveDir(TargetFolder);
   end;
 end;
+{$ENDIF}
+
+{$IFDEF WINDOWS}
+//faHidden is Windows only, like this test.
+{$PUSH}{$WARN SYMBOL_PLATFORM OFF}
+procedure TTestDecodeTorrent.Test_SaveTorrent_Keeps_Attributes_Of_Original;
+var
+  TempFileName: string;
+  Reloaded: TDecodeTorrent;
+begin
+  Check(DecodeTorrentString(BuildTorrent(INFO_SINGLE_FILE)),
+    'Can not decode a torrent with one file');
+
+  TempFileName := GetTempDir + 'test_decodetorrent_attributes.torrent';
+  Check(FDecodeTorrent.SaveTorrent(TempFileName), 'Can not save torrent the first time');
+  Reloaded := TDecodeTorrent.Create;
+  try
+    Check(FileSetAttr(TempFileName, faHidden) = 0, 'Can not make the file hidden');
+
+    FDecodeTorrent.Comment := 'changed';
+    Check(FDecodeTorrent.SaveTorrent(TempFileName), 'Can not overwrite the torrent');
+
+    Check((FileGetAttr(TempFileName) and faHidden) <> 0,
+      'Saving must keep the attributes of the original');
+    Check(Reloaded.DecodeTorrent(TempFileName), 'Can not decode the saved torrent');
+    CheckEquals('changed', Reloaded.Comment, 'The file must have the new data');
+    Check(not FileExists(TempFileName + '.tmp'), 'Temp file must not be left behind');
+  finally
+    Reloaded.Free;
+    FileSetAttr(TempFileName, 0);
+    DeleteFile(TempFileName);
+  end;
+end;
+{$POP}
 {$ENDIF}
 
 initialization

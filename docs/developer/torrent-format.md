@@ -170,15 +170,15 @@ After adding a key, the dictionary is sorted with `Sort_` that compares the keys
 flowchart LR
     A["SaveTorrent(Filename)"] --> B["ResolveSymlinks<br/>(Unix: write behind the link)"]
     B --> C["Encode the tree to a string"]
-    C --> D["Write TargetFilename + '.tmp'"]
-    D --> E{"written<br/>completely?"}
+    C --> D["Write TargetFilename + '.tmp'<br/>and flush it to the disk (FileFlush)"]
+    D --> E{"written and<br/>flushed?"}
     E -- no --> X["delete the .tmp file<br/>return False<br/>(the original is untouched)"]
     E -- yes --> F["CopyFileOwnerAndMode<br/>(Unix: chown, then chmod)"]
-    F --> G["ReplaceFile<br/>Windows: MoveFileExW(REPLACE_EXISTING)<br/>Unix: rename"]
+    F --> G["ReplaceFile<br/>Windows: ReplaceFileW, else MoveFileExW(REPLACE_EXISTING, WRITE_THROUGH)<br/>Unix: rename"]
     G --> H["return True"]
 ```
 
-The original file is replaced in one step, so a failed write never damages a torrent. The owner, group and permissions stay the same; a symbolic link stays a symbolic link.
+The original file is replaced in one step, so a failed write never damages a torrent. The temp file is flushed before the rename, so a power loss gives the old or the new torrent, never an empty one. The owner, group and permissions stay the same; a symbolic link stays a symbolic link. On Windows `ReplaceFileW` keeps the attributes, ACL, creation time and alternate streams of the original. When the original does not exist yet, or `ReplaceFileW` fails (for example on some network shares), `MoveFileExW` is used: the data is replaced, the metadata of the original is not kept.
 
 ## Tests
 

@@ -184,15 +184,36 @@ begin
 {$ENDIF}
 end;
 //Atomically replace Dest with Source. RenameFileUTF8 will not overwrite an existing file on Windows.
+{$IFDEF WINDOWS}
+const
+  MOVEFILE_WRITE_THROUGH = $8;
+
+//Not declared in the Windows unit of FPC 3.2.2.
+function ReplaceFileW(lpReplacedFileName, lpReplacementFileName, lpBackupFileName: PWideChar;
+  dwReplaceFlags: DWORD; lpExclude, lpReserved: Pointer): BOOL; stdcall;
+  external 'kernel32' name 'ReplaceFileW';
+
+function ReplaceFile(const Source, Dest: utf8string): boolean;
+var
+  SourceW, DestW: UnicodeString;
+begin
+  SourceW := UTF8ToUTF16(Source);
+  DestW := UTF8ToUTF16(Dest);
+  //ReplaceFileW keeps the attributes, ACL, creation time and alternate streams of Dest.
+  Result := FileExistsUTF8(Dest) and ReplaceFileW(PWideChar(DestW), PWideChar(SourceW), nil,
+    REPLACEFILE_IGNORE_MERGE_ERRORS or REPLACEFILE_IGNORE_ACL_ERRORS, nil, nil);
+  //No Dest yet, or ReplaceFileW is not supported here (e.g. some network shares). Source is then
+  //still present: replace Dest without keeping its metadata.
+  if not Result and FileExistsUTF8(Source) then
+    Result := MoveFileExW(PWideChar(SourceW), PWideChar(DestW),
+      MOVEFILE_REPLACE_EXISTING or MOVEFILE_WRITE_THROUGH);
+end;
+{$ELSE}
 function ReplaceFile(const Source, Dest: utf8string): boolean;
 begin
-  {$IFDEF WINDOWS}
-  Result := MoveFileExW(PWideChar(UTF8ToUTF16(Source)), PWideChar(UTF8ToUTF16(Dest)),
-    MOVEFILE_REPLACE_EXISTING);
-  {$ELSE}
   Result := RenameFileUTF8(Source, Dest);
-  {$ENDIF}
 end;
+{$ENDIF}
 
 //A rename over a symlink replaces the link by a regular file. Write to the file behind the link
 //instead, so the link stays and the temp file is on the same volume as the real torrent.
@@ -1011,6 +1032,9 @@ begin
     S := TFileStream.Create(TempFilename, fmCreate);
     try
       Result := s.Write(Str[1], length(Str)) = length(Str);
+      //The data must be on the disk before the rename. Else a power loss can leave an empty torrent.
+      if Result then
+        Result := FileFlush(S.Handle);
     finally
       S.Free;
     end;

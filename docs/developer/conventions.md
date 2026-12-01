@@ -48,7 +48,7 @@ These are **accepted**: do not report them again as a bug.
 | Tiers | `announce-list` tiers are flattened to one tracker per tier. Only the first tracker of a tier is read, and every tracker is written as its own tier. See [Torrent file format](torrent-format.html). |
 | `remove_trackers.txt` | The lines are by design **not** validated as tracker URLs (unlike `add_trackers.txt`). A line that matches no tracker is skipped. An empty file (present) means: remove every tracker inside the torrents. |
 | Private trackers | The trackers of private torrents are kept in `TTrackerList.TrackerFromPrivateTorrentsList` and are **never** sent to newTrackon (the URL can have a passkey). Always use `GetTrackersForOnlineSubmit`, also when the same URL is in a public torrent. |
-| Saving | `TDecodeTorrent.SaveTorrent` writes a temp file and renames it. It keeps the owner and permissions, and on Unix follows a symlink, so the link stays a symlink. |
+| Saving | `TDecodeTorrent.SaveTorrent` writes a temp file, flushes it to the disk and renames it. It keeps the owner and permissions (Windows: also the attributes, ACL and creation time via `ReplaceFileW`), and on Unix follows a symlink, so the link stays a symlink. |
 | Console failures | Console mode changes **no** torrent file when `add_trackers.txt` has an invalid URL or `remove_trackers.txt` cannot be read. The error is in `console_log.txt` and the exit code is 1. |
 | Unknown parameters | Any other console parameter is an error, and the value after `-SOURCE` is never read as a parameter. |
 | OpenSSL 3 | The DLLs `libssl-3-x64.dll` and `libcrypto-3-x64.dll` are required at run time on Windows for HTTPS. The `{$IFDEF VER3_2_2}` block in `fix_openssl.pas` stays until FPC detects OpenSSL 3 itself. |
