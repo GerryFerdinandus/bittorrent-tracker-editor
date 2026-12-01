@@ -73,6 +73,8 @@ Notation: **N** = `TrackerAddedByUserList`, **O** = the trackers of this torrent
 
 For every mode except `-U5` and `-U6`, the function then removes `TrackerBanByUserList` and `TrackerManuallyDeselectedByUserList` (minus `N`) from the final list.
 
+The function runs once for every torrent file (all modes except `-U4`), so it must stay fast with hundreds of trackers. `add(x)` checks for duplicates with a sorted index (`TUniqueListAppender`), not with `IndexOf` on the unsorted final list. The index uses the same compare as the final list, so the result is the same.
+
 {: .note }
 `TTrackerListOrder` is ordered `-U0`...`-U7` as `0`..`7`: **do not reorder the enum**. `DecodeConsoleUpdateParameter` converts the digit to the enum with `TTrackerListOrder(i)`.
 
@@ -194,7 +196,7 @@ sequenceDiagram
 | Function | Purpose |
 |:---------|:--------|
 | `AddButIgnoreDuplicates(List, Str)` | A not-sorted `TStringList` ignores duplicates only through `IndexOf`; a sorted one does it itself. This function hides the difference. |
-| `RemoveTrackersFromList(RemoveList, List)` | Removes every tracker of `RemoveList` from `List`. |
+| `RemoveTrackersFromList(RemoveList, List)` | Removes every tracker of `RemoveList` from `List`: each item removes the first equal tracker (same compare as `List`). One pass with a sorted lookup list, not an `IndexOf` per item. |
 | `RandomizeTrackerList(List)` | Fisher-Yates shuffle. |
 | `AddTorrentFileTrackers(Decoded, Private, TrackerList)` | Adds the trackers of one decoded torrent to `TrackerFromInsideTorrentFilesList`, and also to `TrackerFromPrivateTorrentsList` when the torrent is private. |
 | `GetTrackersForOnlineSubmit(TrackerList, SubmitList)` | `TrackerFromInsideTorrentFilesList` minus `TrackerFromPrivateTorrentsList`: the trackers that may be sent to newTrackon. |

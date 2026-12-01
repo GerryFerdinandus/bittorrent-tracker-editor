@@ -53,6 +53,7 @@ type
     procedure Test_Sanitize_Removes_Comment_Spaces_And_Tabs;
     procedure Test_Sanitize_Keeps_Empty_Lines_And_UTF8;
     procedure Test_RemoveTrackersFromList_Removes_Matches_Only;
+    procedure Test_RemoveTrackersFromList_Removes_First_Match_Per_Item;
     procedure Test_AddButIgnoreDuplicates_Unsorted_List;
     procedure Test_AddButIgnoreDuplicates_Sorted_List;
     procedure Test_Randomize_Empty_And_Single_Item_List;
@@ -352,6 +353,34 @@ begin
 
     CheckStringList([PRESENT_1, PRESENT_3], UpdatedList, 'Updated list');
     CheckEquals(2, RemoveList.Count, 'The remove list must stay unchanged');
+  finally
+    UpdatedList.Free;
+    RemoveList.Free;
+  end;
+end;
+
+procedure TTestTorrentMiscellaneous.Test_RemoveTrackersFromList_Removes_First_Match_Per_Item;
+var
+  RemoveList, UpdatedList: TStringList;
+begin
+  RemoveList := TStringList.Create;
+  UpdatedList := TStringList.Create;
+  try
+    UpdatedList.Add(PRESENT_1);
+    UpdatedList.Add(PRESENT_2);
+    UpdatedList.Add(PRESENT_1);
+    UpdatedList.Add(PRESENT_3);
+    UpdatedList.Add(PRESENT_3);
+
+    //One item removes only the first equal tracker. Two items remove two.
+    //The compare is the one of UpdatedList: not case sensitive.
+    RemoveList.Add(PRESENT_1);
+    RemoveList.Add(UpperCase(PRESENT_3));
+    RemoveList.Add(PRESENT_3);
+
+    RemoveTrackersFromList(RemoveList, UpdatedList);
+
+    CheckStringList([PRESENT_2, PRESENT_1], UpdatedList, 'Updated list');
   finally
     UpdatedList.Free;
     RemoveList.Free;

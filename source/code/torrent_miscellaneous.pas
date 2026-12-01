@@ -199,18 +199,112 @@ implementation
 
 uses LazUTF8, LazFileUtils;
 
+type
+  //Appends to a list that is not sorted and ignores duplicates, like AddButIgnoreDuplicates.
+  //The sorted index makes the duplicate check a binary search instead of an IndexOf scan.
+  TUniqueListAppender = class
+  private
+    FList, FIndex: TStringList;
+  public
+    constructor Create(List: TStringList);
+    destructor Destroy; override;
+    procedure Add(const Str: UTF8String);
+    procedure AddStrings(Source: TStrings);
+    //Must be called after FList is changed without Add.
+    procedure Rebuild;
+  end;
+
+//A sorted list that compares the same way as List: same text means same tracker.
+function CreateSortedLookupList(List: TStringList;
+  Duplicates: TDuplicates): TStringList;
+begin
+  Result := TStringList.Create;
+  Result.CaseSensitive := List.CaseSensitive;
+  Result.UseLocale := List.UseLocale;
+  Result.Duplicates := Duplicates;
+  Result.Sorted := True;
+end;
+
+constructor TUniqueListAppender.Create(List: TStringList);
+begin
+  inherited Create;
+  FList := List;
+  FIndex := CreateSortedLookupList(List, dupIgnore);
+  Rebuild;
+end;
+
+destructor TUniqueListAppender.Destroy;
+begin
+  FIndex.Free;
+  inherited Destroy;
+end;
+
+procedure TUniqueListAppender.Add(const Str: UTF8String);
+var
+  CountBefore: integer;
+begin
+  if FList.Sorted then
+  begin
+    AddButIgnoreDuplicates(FList, Str);
+    Exit;
+  end;
+  //dupIgnore: the index only grows when Str is new.
+  CountBefore := FIndex.Count;
+  FIndex.Add(Str);
+  if FIndex.Count > CountBefore then
+    FList.Add(Str);
+end;
+
+procedure TUniqueListAppender.AddStrings(Source: TStrings);
+var
+  Str: UTF8String;
+begin
+  for Str in Source do
+    Add(Str);
+end;
+
+procedure TUniqueListAppender.Rebuild;
+begin
+  FIndex.Clear;
+  FIndex.AddStrings(FList);
+end;
+
 procedure RemoveTrackersFromList(RemoveList, UpdatedList: TStringList);
 var
-  TrackerStr: string;
-  i: integer;
+  Pending: TStringList;
+  TrackerStr: UTF8String;
+  MustDelete: array of boolean;
+  i, PendingIndex: integer;
 begin
-  //Remove the trackers that we do not want in the list
-  for TrackerStr in RemoveList do
-  begin
-    //Find the tracker and remove it from the list.
-    i := UpdatedList.IndexOf(UTF8Trim(TrackerStr));
-    if i >= 0 then
-      UpdatedList.Delete(i);
+  if (RemoveList.Count = 0) or (UpdatedList.Count = 0) then
+    Exit;
+
+  //Same result as an IndexOf + Delete for every tracker of RemoveList: every item of Pending
+  //deletes the first equal tracker that is still present. One pass, no O(N*M) IndexOf scans.
+  MustDelete := nil;
+  Pending := CreateSortedLookupList(UpdatedList, dupAccept);
+  try
+    for TrackerStr in RemoveList do
+      Pending.Add(UTF8Trim(TrackerStr));
+
+    SetLength(MustDelete, UpdatedList.Count);
+    for i := 0 to UpdatedList.Count - 1 do
+    begin
+      MustDelete[i] := Pending.Find(UpdatedList[i], PendingIndex);
+      if MustDelete[i] then
+        Pending.Delete(PendingIndex);
+    end;
+  finally
+    Pending.Free;
+  end;
+
+  UpdatedList.BeginUpdate;
+  try
+    for i := UpdatedList.Count - 1 downto 0 do
+      if MustDelete[i] then
+        UpdatedList.Delete(i);
+  finally
+    UpdatedList.EndUpdate;
   end;
 end;
 
@@ -446,8 +540,8 @@ end;
 procedure CombineFiveTrackerListToOne(TrackerListOrder: TTrackerListOrder;
   var TrackerList: TTrackerList; PresentTorrentTrackerList: TStringList);
 var
-  TrackerStr: UTF8String;
   TrackerDeselectTempList, TrackerFromInsideOneTorrentFile: TStringList;
+  FinalList, OneTorrentList: TUniqueListAppender;
 
 begin
   //The new trackers can be added at the begin or at the end of the list.
@@ -459,23 +553,21 @@ begin
   //                   - TrackerList.TrackerBanByUserList
   //                   - TrackerList.TrackerManuallyDeselectedByUserList
 
-
+  //This runs once for every torrent file. The appenders keep it O(N log N) per call.
   TrackerFromInsideOneTorrentFile := TStringList.Create;
+  OneTorrentList := nil;
+  FinalList := nil;
 
   try
     //Begin with an empty list
     TrackerList.TrackerFinalList.Clear;
+    OneTorrentList := TUniqueListAppender.Create(TrackerFromInsideOneTorrentFile);
+    FinalList := TUniqueListAppender.Create(TrackerList.TrackerFinalList);
 
     if TrackerListOrder <> tloSort then
     begin
-
-      //Read the trackers inside the torrent file
       //Copy the trackers found in one torrent file to TrackerFromInsideOneTorrentFile
-      for TrackerStr in PresentTorrentTrackerList do //FDecodePresentTorrent.TrackerList
-      begin
-        AddButIgnoreDuplicates(TrackerFromInsideOneTorrentFile, TrackerStr);
-      end;
-
+      OneTorrentList.AddStrings(PresentTorrentTrackerList);
     end;
 
     //Add the new tracker list before of after the original trackers list inside the torrent file.
@@ -486,18 +578,16 @@ begin
         //Before
 
         //Must be place as first TrackerList.TrackerAddedByUserList (Not intact when duplicated)
-        for TrackerStr in TrackerList.TrackerAddedByUserList do
-          AddButIgnoreDuplicates(TrackerList.TrackerFinalList, TrackerStr);
+        FinalList.AddStrings(TrackerList.TrackerAddedByUserList);
 
         //original tracker list is second place (Keep original intact)
         RemoveTrackersFromList(TrackerFromInsideOneTorrentFile,
           TrackerList.TrackerFinalList);
-        for TrackerStr in TrackerFromInsideOneTorrentFile do
-          AddButIgnoreDuplicates(TrackerList.TrackerFinalList, TrackerStr);
+        FinalList.Rebuild;
+        FinalList.AddStrings(TrackerFromInsideOneTorrentFile);
 
         //'Others' trackers added as last. (Not intact when duplicated)
-        for TrackerStr in TrackerList.TrackerFromInsideTorrentFilesList do
-          AddButIgnoreDuplicates(TrackerList.TrackerFinalList, TrackerStr);
+        FinalList.AddStrings(TrackerList.TrackerFromInsideTorrentFilesList);
       end;
 
 
@@ -506,16 +596,13 @@ begin
         //Before
 
         //Must be place as first TrackerList.TrackerAddedByUserList (keep new intact)
-        for TrackerStr in TrackerList.TrackerAddedByUserList do
-          AddButIgnoreDuplicates(TrackerList.TrackerFinalList, TrackerStr);
+        FinalList.AddStrings(TrackerList.TrackerAddedByUserList);
 
         //original tracker list is second place (Not intact when duplicated)
-        for TrackerStr in TrackerFromInsideOneTorrentFile do
-          AddButIgnoreDuplicates(TrackerList.TrackerFinalList, TrackerStr);
+        FinalList.AddStrings(TrackerFromInsideOneTorrentFile);
 
         //'Others' trackers added as last. (Not intact when duplicated)
-        for TrackerStr in TrackerList.TrackerFromInsideTorrentFilesList do
-          AddButIgnoreDuplicates(TrackerList.TrackerFinalList, TrackerStr);
+        FinalList.AddStrings(TrackerList.TrackerFromInsideTorrentFilesList);
       end;
 
 
@@ -524,17 +611,13 @@ begin
         //After
 
         //original tracker list must be place first. (keep original intact)
-        for TrackerStr in TrackerFromInsideOneTorrentFile do
-          AddButIgnoreDuplicates(TrackerList.TrackerFinalList, TrackerStr);
+        FinalList.AddStrings(TrackerFromInsideOneTorrentFile);
 
         //Must be place after TrackerFromInsideOneTorrentFile (Not intact when duplicated)
-        for TrackerStr in TrackerList.TrackerAddedByUserList do
-          AddButIgnoreDuplicates(TrackerList.TrackerFinalList, TrackerStr);
+        FinalList.AddStrings(TrackerList.TrackerAddedByUserList);
 
         //'Others' trackers added as last.  (Not intact when duplicated)
-        for TrackerStr in TrackerList.TrackerFromInsideTorrentFilesList do
-          AddButIgnoreDuplicates(TrackerList.TrackerFinalList, TrackerStr);
-
+        FinalList.AddStrings(TrackerList.TrackerFromInsideTorrentFilesList);
       end;
 
       tloAppendNewAfterAndKeepNewIntact:
@@ -542,31 +625,23 @@ begin
         //After
 
         //original tracker list must be place first. (Not intact when duplicated)
-        for TrackerStr in TrackerFromInsideOneTorrentFile do
-          AddButIgnoreDuplicates(TrackerList.TrackerFinalList, TrackerStr);
+        FinalList.AddStrings(TrackerFromInsideOneTorrentFile);
 
         //Must be place after TrackerFromInsideOneTorrentFile (keep new intact)
         RemoveTrackersFromList(TrackerList.TrackerAddedByUserList,
           TrackerList.TrackerFinalList);
-        for TrackerStr in TrackerList.TrackerAddedByUserList do
-          AddButIgnoreDuplicates(TrackerList.TrackerFinalList, TrackerStr);
+        FinalList.Rebuild;
+        FinalList.AddStrings(TrackerList.TrackerAddedByUserList);
 
         //'Others' trackers added as last. (Not intact when duplicated)
-        for TrackerStr in TrackerList.TrackerFromInsideTorrentFilesList do
-          AddButIgnoreDuplicates(TrackerList.TrackerFinalList, TrackerStr);
-
+        FinalList.AddStrings(TrackerList.TrackerFromInsideTorrentFilesList);
       end;
 
       tloSort:
       begin
         //Sort
-
-        for TrackerStr in TrackerList.TrackerAddedByUserList do
-          AddButIgnoreDuplicates(TrackerList.TrackerFinalList, TrackerStr);
-
-        for TrackerStr in TrackerList.TrackerFromInsideTorrentFilesList do
-          AddButIgnoreDuplicates(TrackerList.TrackerFinalList, TrackerStr);
-
+        FinalList.AddStrings(TrackerList.TrackerAddedByUserList);
+        FinalList.AddStrings(TrackerList.TrackerFromInsideTorrentFilesList);
         TrackerList.TrackerFinalList.Sort;
       end;
 
@@ -575,16 +650,15 @@ begin
         //Before
 
         //Must be place as first TrackerList.TrackerAddedByUserList.
-        for TrackerStr in TrackerList.TrackerAddedByUserList do
-          AddButIgnoreDuplicates(TrackerList.TrackerFinalList, TrackerStr);
+        FinalList.AddStrings(TrackerList.TrackerAddedByUserList);
 
         //remove duplicate from the list.
         RemoveTrackersFromList(TrackerFromInsideOneTorrentFile,
           TrackerList.TrackerFinalList);
+        FinalList.Rebuild;
 
         //original tracker list is second place (Keep original intact)
-        for TrackerStr in TrackerFromInsideOneTorrentFile do
-          AddButIgnoreDuplicates(TrackerList.TrackerFinalList, TrackerStr);
+        FinalList.AddStrings(TrackerFromInsideOneTorrentFile);
       end;
 
 
@@ -593,24 +667,17 @@ begin
         //After
 
         //original tracker list is first place (Keep original intact)
-        for TrackerStr in TrackerFromInsideOneTorrentFile do
-          AddButIgnoreDuplicates(TrackerList.TrackerFinalList, TrackerStr);
+        FinalList.AddStrings(TrackerFromInsideOneTorrentFile);
 
         //Must be place as second TrackerList.TrackerAddedByUserList.
-        for TrackerStr in TrackerList.TrackerAddedByUserList do
-          AddButIgnoreDuplicates(TrackerList.TrackerFinalList, TrackerStr);
+        FinalList.AddStrings(TrackerList.TrackerAddedByUserList);
       end;
 
       tloRandomize:
       begin
         //Randomize
-
-        for TrackerStr in TrackerList.TrackerAddedByUserList do
-          AddButIgnoreDuplicates(TrackerList.TrackerFinalList, TrackerStr);
-
-        for TrackerStr in TrackerList.TrackerFromInsideTorrentFilesList do
-          AddButIgnoreDuplicates(TrackerList.TrackerFinalList, TrackerStr);
-
+        FinalList.AddStrings(TrackerList.TrackerAddedByUserList);
+        FinalList.AddStrings(TrackerList.TrackerFromInsideTorrentFilesList);
         RandomizeTrackerList(TrackerList.TrackerFinalList);
       end;
 
@@ -648,6 +715,8 @@ begin
 
   finally
     //No longer needed
+    FinalList.Free;
+    OneTorrentList.Free;
     TrackerFromInsideOneTorrentFile.Free;
   end;
 end;
