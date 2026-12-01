@@ -21,9 +21,9 @@ Defined in `torrent_miscellaneous.pas`. Created by `main_common.CreateTrackerLis
 | `TrackerListOrderForUpdatedTorrent` | | The order mode: `-U0`...`-U7` as `TTrackerListOrder`. | `DecodeConsoleUpdateParameter` | The *Update torrent* menu item that was clicked. |
 | `TrackerAddedByUserList` | no | The **NEW** trackers. Validated. | `add_trackers.txt` | The *Add new trackers* memo (`CopyUserInputNewTrackersToList`). |
 | `TrackerBanByUserList` | no | Trackers that must not be in a torrent. | `remove_trackers.txt` | `remove_trackers.txt` |
-| `TrackerFromInsideTorrentFilesList` | yes | The union of the trackers of **all** loaded torrent files. | `AddTorrentFileTrackers` for every file | Rebuilt from the **checked** rows of the grid just before the update (`UpdateTrackerInsideFileList`). |
+| `TrackerFromInsideTorrentFilesList` | yes | The union of the trackers of **all** loaded torrent files. | `AddTorrentFileTrackers` for every file | `AddTorrentFileTrackers` for every file. The *Keep* grid is built from it; it is not changed before the merge. |
 | `TrackerFromPrivateTorrentsList` | yes | The part of the list above that comes from **private** torrents. Never sent to newTrackon. | `AddTorrentFileTrackers` | `AddTorrentFileTrackers` |
-| `TrackerManuallyDeselectedByUserList` | no | Trackers the user does not want. | All trackers when `remove_trackers.txt` is present but empty, else empty. | The **unchecked** rows of the grid. |
+| `TrackerManuallyDeselectedByUserList` | no | Trackers the user does not want. | All trackers when `remove_trackers.txt` is present but empty, else empty. | The **unchecked** rows of the grid (`ReadDeselectedTrackersFromGrid`, just before the update). |
 | `TorrentFileNameList` | no | The files that will be updated. | The decoded files | The loaded files |
 | `TrackerFinalList` | no | **The result**: what goes into the torrent files. | `CombineFiveTrackerListToOne` | `CombineFiveTrackerListToOne` |
 | `LogStringList` | | The lines of `console_log.txt`. | `LogConsoleError`, `OK` | not used |

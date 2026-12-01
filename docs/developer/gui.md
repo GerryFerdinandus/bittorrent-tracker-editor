@@ -118,7 +118,7 @@ flowchart TD
     W -- cancel --> END1(["stop"])
     W -- OK --> N{"torrent files loaded ?"}
     N -- no --> E1["error 'No torrent file selected'"] --> END1
-    N -- yes --> I["UpdateTrackerInsideFileList<br/>checked rows -> TrackerFromInsideTorrentFilesList<br/>unchecked rows -> TrackerManuallyDeselectedByUserList"]
+    N -- yes --> I["ReadDeselectedTrackersFromGrid<br/>unchecked rows -> TrackerManuallyDeselectedByUserList"]
     I --> V{"CopyUserInputNewTrackersToList<br/>(memo valid ?)"}
     V -- no --> END1
     V -- yes --> C["CombineFiveTrackerListToOne(tloSort, ...)<br/>CountTrackers := final count"]
@@ -136,7 +136,7 @@ Important details:
 
 - The hour glass cursor is reset in a `finally` block, so every `exit` is safe.
 - The message depends on the order mode: for `-U5`/`-U6` ("remove nothing") the tracker count is meaningless (every torrent differs), so the message is *All torrent file(s) are updated.*
-- The grid *Keep* column drives `TrackerFromInsideTorrentFilesList`. That is why, in the GUI, an unchecked tracker is not part of **U** (the "others") either.
+- The grid *Keep* column only fills `TrackerManuallyDeselectedByUserList` (the unchecked rows), the same way as console mode. `TrackerFromInsideTorrentFilesList` is not changed before the merge: the grid is built from it, so an update that stops early (invalid memo, *Cancel*) loses no row. Only `ReloadAllTorrentAndRefreshView` fills it again, from the updated files. An unchecked tracker is still in **U** (the "others"), but the merge removes it again, unless it is also a new tracker.
 
 ## `TControllerTrackerListOnline`: the Keep grid
 

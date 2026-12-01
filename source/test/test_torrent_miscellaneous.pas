@@ -49,6 +49,7 @@ type
     procedure Test_Combine_Added_Tracker_Overrides_Deselected;
     procedure Test_Combine_Does_Not_Change_Callers_Lists;
     procedure Test_Combine_Remove_Nothing_Keeps_Banned_And_Deselected;
+    procedure Test_Combine_Deselected_Tracker_In_Others_List_Gives_Same_Result;
 
     procedure Test_Sanitize_Removes_Comment_Spaces_And_Tabs;
     procedure Test_Sanitize_Keeps_Empty_Lines_And_UTF8;
@@ -292,6 +293,51 @@ begin
   CheckStringList([PRESENT_1], FTrackerList.TrackerBanByUserList, 'Ban list');
   CheckStringList([PRESENT_3], FTrackerList.TrackerManuallyDeselectedByUserList,
     'Deselected list');
+end;
+
+procedure TTestTorrentMiscellaneous.Test_Combine_Deselected_Tracker_In_Others_List_Gives_Same_Result;
+const
+  //The modes that use TrackerFromInsideTorrentFilesList and remove the deselected trackers.
+  ORDERS: array[0..5] of TTrackerListOrder = (tloInsertNewBeforeAndKeepNewIntact,
+    tloInsertNewBeforeAndKeepOriginalIntact, tloAppendNewAfterAndKeepNewIntact,
+    tloAppendNewAfterAndKeepOriginalIntact, tloSort, tloRandomize);
+var
+  Order: TTrackerListOrder;
+  Expected: TStringList;
+begin
+  //The GUI keeps an unchecked tracker in TrackerFromInsideTorrentFilesList and only puts it in
+  //the deselected list. That must give the same result as a list with only the checked ones.
+  //PRESENT_3 is also inside the torrent that is updated, OTHER_1 is not.
+  FTrackerList.TrackerManuallyDeselectedByUserList.Add(PRESENT_3);
+  FTrackerList.TrackerManuallyDeselectedByUserList.Add(OTHER_1);
+
+  Expected := TStringList.Create;
+  try
+    for Order in ORDERS do
+    begin
+      FTrackerList.TrackerFromInsideTorrentFilesList.Clear;
+      FTrackerList.TrackerFromInsideTorrentFilesList.Add(PRESENT_1);
+      CombineFiveTrackerListToOne(Order, FTrackerList, FPresentTorrentTrackers);
+      Expected.Assign(FTrackerList.TrackerFinalList);
+
+      FTrackerList.TrackerFromInsideTorrentFilesList.Add(PRESENT_3);
+      FTrackerList.TrackerFromInsideTorrentFilesList.Add(OTHER_1);
+      CombineFiveTrackerListToOne(Order, FTrackerList, FPresentTorrentTrackers);
+
+      //Only the set is the same for randomize, not the order.
+      if Order = tloRandomize then
+      begin
+        Expected.Sort;
+        FTrackerList.TrackerFinalList.Sort;
+      end;
+      CheckEquals(Expected.Text, FTrackerList.TrackerFinalList.Text,
+        'Order -U' + IntToStr(Ord(Order)));
+      Check(FTrackerList.TrackerFinalList.IndexOf(OTHER_1) < 0,
+        'Deselected tracker is not removed, order -U' + IntToStr(Ord(Order)));
+    end;
+  finally
+    Expected.Free;
+  end;
 end;
 
 procedure TTestTorrentMiscellaneous.Test_Sanitize_Removes_Comment_Spaces_And_Tabs;

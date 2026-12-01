@@ -185,7 +185,7 @@ type
     function AddTorrentFileList(TorrentFileNameStringList: TStringList): boolean;
     function LoadTorrentViaDir(const Dir: utf8string): boolean;
     function DecodeTorrentFile(const FileName: utf8string): boolean;
-    procedure UpdateTrackerInsideFileList;
+    procedure ReadDeselectedTrackersFromGrid;
     procedure UpdateTorrentTrackerList;
     procedure ShowTrackerInsideFileList;
 
@@ -658,8 +658,8 @@ begin
     //User must wait for a while.
     ShowHourGlassCursor(True);
 
-    //Copy the tracker list inside torrent -> FTrackerList.TrackerFromInsideTorrentFilesList
-    UpdateTrackerInsideFileList;
+    //The unchecked rows of the grid -> FTrackerList.TrackerManuallyDeselectedByUserList
+    ReadDeselectedTrackersFromGrid;
 
     //Check for error in user tracker list -> FTrackerList.TrackerAddedByUserList
     if not CopyUserInputNewTrackersToList then
@@ -1007,41 +1007,20 @@ begin
   end;
 end;
 
-procedure TFormTrackerModify.UpdateTrackerInsideFileList;
+procedure TFormTrackerModify.ReadDeselectedTrackersFromGrid;
 var
   i: integer;
 begin
-  //Collect data what the user want to keep
-  //Copy items from FControllerTrackerListOnline to FTrackerList.TrackerFromInsideTorrentFilesList
-  //Copy items from FControllerTrackerListOnline to FTrackerList.TrackerManuallyDeselectedByUserList
-
-  FTrackerList.TrackerFromInsideTorrentFilesList.Clear;
+  //TrackerFromInsideTorrentFilesList is not changed: the grid is built from it, and an update
+  //that stops early must not lose the unchecked trackers. The merge removes the deselected ones.
   FTrackerList.TrackerManuallyDeselectedByUserList.Clear;
 
-  if FControllerTrackerListOnline.Count > 0 then
+  for i := 0 to FControllerTrackerListOnline.Count - 1 do
   begin
-    for i := 0 to FControllerTrackerListOnline.Count - 1 do
-    begin
-
-      if FControllerTrackerListOnline.Checked[i] then
-      begin
-        //Selected by user
-        AddButIgnoreDuplicates(FTrackerList.TrackerFromInsideTorrentFilesList,
-          FControllerTrackerListOnline.TrackerURL(i)
-          );
-      end
-      else
-      begin
-        //Deselected by user
-        AddButIgnoreDuplicates(
-          FTrackerList.TrackerManuallyDeselectedByUserList,
-          FControllerTrackerListOnline.TrackerURL(i)
-          );
-      end;
-
-    end;
+    if not FControllerTrackerListOnline.Checked[i] then
+      AddButIgnoreDuplicates(FTrackerList.TrackerManuallyDeselectedByUserList,
+        FControllerTrackerListOnline.TrackerURL(i));
   end;
-
 end;
 
 procedure TFormTrackerModify.LoadTrackersTextFileAddTrackers(
