@@ -878,7 +878,8 @@ end;
 procedure TFormTrackerModify.UpdateViewRemoveTracker;
 var
   TrackerStr: utf8string;
-  i: integer;
+  i, MemoCount: integer;
+  MemoLines: TStringList;
 begin
   {
     Called when user load the torrent files.
@@ -908,28 +909,31 @@ begin
   if not CopyUserInputNewTrackersToList then
     exit;
 
-  //remove all the trackers that are ban.
-  MemoNewTrackers.Lines.BeginUpdate;
+  //uncheck tracker that are listed in FTrackerList.TrackerBanByUserList
+  //the FTrackerList.TrackerFromInsideTorrentFilesList is use in the view
   for TrackerStr in FTrackerList.TrackerBanByUserList do
   begin
-
-    //uncheck tracker that are listed in FTrackerList.TrackerBanByUserList
-    //the FTrackerList.TrackerFromInsideTorrentFilesList is use in the view
     i := FTrackerList.TrackerFromInsideTorrentFilesList.IndexOf(UTF8Trim(TrackerStr));
     if i >= 0 then //Found it.
     begin
       FControllerTrackerListOnline.Checked[i] := False;
     end;
-
-    //remove tracker from user memo text that are listed in FTrackerList.TrackerBanByUserList
-    //Find TrackerStr in MemoNewTrackers.Lines and remove it.
-    i := MemoNewTrackers.Lines.IndexOf(UTF8Trim(TrackerStr));
-    if i >= 0 then //Found it.
-    begin
-      MemoNewTrackers.Lines.Delete(i);
-    end;
   end;
-  MemoNewTrackers.Lines.EndUpdate;
+
+  //remove tracker from user memo text that are listed in FTrackerList.TrackerBanByUserList
+  //Work on a copy: every read of MemoNewTrackers.Lines goes to the control. This is the same
+  //function as in console mode.
+  MemoLines := TStringList.Create;
+  try
+    MemoLines.Assign(MemoNewTrackers.Lines);
+    MemoCount := MemoLines.Count;
+    RemoveTrackersFromList(FTrackerList.TrackerBanByUserList, MemoLines);
+    //Do not touch the control (cursor, scroll position) when nothing is removed.
+    if MemoLines.Count <> MemoCount then
+      MemoNewTrackers.Lines.Assign(MemoLines);
+  finally
+    MemoLines.Free;
+  end;
 
   //reload the memo again.
   CopyUserInputNewTrackersToList;

@@ -94,6 +94,8 @@ sequenceDiagram
     Note over Form: ViewUpdateEnd: EndUpdate, group box caption,<br/>ShowTrackerInsideFileList (fills the Keep grid),<br/>UpdateViewRemoveTracker (remove_trackers.txt), form caption
 ```
 
+`UpdateViewRemoveTracker` applies `remove_trackers.txt` to the view: it unchecks the banned trackers in the Keep grid and removes them from the *Add new trackers* memo. It is skipped for `-U5` and `-U6`. The memo is changed like in console mode: `RemoveTrackersFromList` runs on a copy of `MemoNewTrackers.Lines`, and the control is written once, only when a line is removed. Every read of `Lines` goes to the control, so searching it for each banned tracker was very slow for a long list.
+
 Entry points that end in `AddTorrentFileList`:
 
 | Entry | Handler |
