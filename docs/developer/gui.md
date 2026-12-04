@@ -106,6 +106,8 @@ Entry points that end in `AddTorrentFileList`:
 
 `FormDropFiles` sorts the dropped items: a folder (checked first because a folder name may contain a dot), a `.torrent` file, or a `.txt` file (its trackers are appended to the memo after `SanitizeTrackerList`). The first torrent item clears the previously loaded torrents. If the dropped `.txt` makes the memo invalid, the previous memo text is restored.
 
+`DragAndDropStartupMode` (one parameter at the start) only loads the files and reports an error. Like every other entry point it leaves the Keep grid and `remove_trackers.txt` to `ViewUpdateEnd`, which rebuilds the grid with the default check state and applies the remove list. Doing it before `ViewUpdateEnd` as well was wasted work: the rebuild undid it.
+
 ## Updating the torrent files: `UpdateTorrent`
 
 All eight *Update torrent* menu items only set `FTrackerList.TrackerListOrderForUpdatedTorrent` and call `UpdateTorrent`.

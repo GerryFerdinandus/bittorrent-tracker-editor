@@ -809,14 +809,8 @@ begin
 
       if PathIsTorrentFolder(FileNameOrDirStr) then
       begin //A folder. Its name may contain a dot.
-        if LoadTorrentViaDir(FileNameOrDirStr) then
-        begin
-          //Show all the tracker inside the torrent files.
-          ShowTrackerInsideFileList;
-          //Some tracker must be removed. Console and windows mode.
-          UpdateViewRemoveTracker;
-        end
-        else
+        //The tracker grid and the remove_trackers.txt list are done by ViewUpdateEnd below.
+        if not LoadTorrentViaDir(FileNameOrDirStr) then
         begin
           //failed to load the torrent via folders
           ShowUserErrorMessage('Can not load torrent via folder');
@@ -833,14 +827,7 @@ begin
             StringList.Add(FileNameOrDirStr);
 
             //Extract all the trackers inside the torrent file
-            if AddTorrentFileList(StringList) then
-            begin
-              //Show all the tracker inside the torrent files.
-              ShowTrackerInsideFileList;
-              //Some tracker must be removed. Console and windows mode.
-              UpdateViewRemoveTracker;
-            end
-            else
+            if not AddTorrentFileList(StringList) then
             begin
               //failed to load one torrent
               ShowUserErrorMessage('Can not load torrent file.');
