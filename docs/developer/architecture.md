@@ -190,12 +190,12 @@ The rules (also in `.github/instructions/source-code.instructions.md`):
 | `update_torrent.pas` | 144 | engine | Writes the final tracker list (and the user settings) into every torrent file. | `UpdateTorrentFileList`, `TTorrentFileSetting`, `TUpdateTorrentResult` |
 | `main_common.pas` | 466 | engine | The headless console engine, and the helper functions the GUI shares with it. | `RunConsoleMode`, `DetermineTrackerListFolder`, `CreateTrackerList`, `LoadAddTrackersRaw`, `LoadRemoveTrackers`, `SaveTrackerFinalListToFile` |
 | `main_cli.pas` | 21 | entry | The entry point of `trackereditor_cli`. | `RunConsoleApplication` |
-| `trackerlist_online.pas` | 78 | model | The online status of a tracker URL, from the newTrackon lists. | `TTrackerListOnline`, `TTrackerListOnlineStatus` |
+| `trackerlist_online.pas` | 188 | model | The online status of a tracker URL, from the newTrackon lists (through a sorted index). | `TTrackerListOnline`, `TTrackerListOnlineStatus` |
 | `newtrackon.pas` | 208 | network | Client of the newTrackon.com API (download lists, submit trackers). | `TNewTrackon`, `TNewTrackon_List` (`ntl_*`) |
 | `ngosang_trackerslist.pas` | 121 | network | Client of the ngosang/trackerslist files on GitHub. | `TngosangTrackerList`, `Tngosang_List` (`ngl_*`) |
 | `fix_openssl.pas` | 49 | network | Init-only unit: FPC 3.2.2 OpenSSL 3 detection workaround. | `{$IFDEF VER3_2_2}` blocks |
 | `controllergridtorrentdata.pas` | 179 | controller | Fills the *Data/Info* grid; keeps the sort order undoable; reads the edited comment. | `TControllerGridTorrentData` |
-| `controller_trackerlist_online.pas` | 167 | controller | The *Present trackers* grid (Keep / Online status / Tracker URL); the newTrackon download. | `TControllerTrackerListOnline` |
+| `controller_trackerlist_online.pas` | 240 | controller | The *Present trackers* grid (Keep / Online status / Tracker URL); the newTrackon download. | `TControllerTrackerListOnline` |
 | `controller_treeview_torrent_data.pas` | 311 | controller | The *Files/Trackers/Info* tree with its popup menu. | `TControllerTreeviewTorrentData` |
 | `main.pas` + `main.lfm` | 1361 + 497 | GUI | The form: menus, tabs, event handlers, drag and drop, orchestration. | `TFormTrackerModify` |
 
@@ -259,6 +259,7 @@ classDiagram
     }
     class TTrackerListOnline {
         +TrackerStatus(URL)
+        +RebuildIndex()
     }
     class TControllerTrackerListOnline
     class TControllerGridTorrentData

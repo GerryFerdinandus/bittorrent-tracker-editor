@@ -143,7 +143,7 @@ Important details:
 - Three columns: `Keep` (checkbox column, cell text `'1'`/`'0'`), `Online status` (hidden until a download succeeds), `Tracker URL`.
 - It is built on `FTrackerList.TrackerFromInsideTorrentFilesList` (passed in the constructor) and a callback `TDefaultChecked` (`TFormTrackerModify.TrackerWithURLAndAnnounce`) that decides the initial check state: a URL with a wrong scheme, or without `/announce` while the announce check is on, starts unchecked.
 - `UpdateView` clears the grid and appends one row per tracker with the status from `TTrackerListOnline.TrackerStatus`. Every row gets the default check state again, so it is only called when the tracker list changes (torrent files loaded or reloaded).
-- It **owns** a `TNewTrackon` and a `TTrackerListOnline`; the latter shares the three `TStringList`s of the former (`Live`, `Dead`, `Stable`). `DownloadTrackers_All_Live_Stable` downloads, calls `UpdateStatusColumn` and shows the status column. `UpdateStatusColumn` only writes the *Online status* cells: the rows and the *Keep* choices of the user stay.
+- It **owns** a `TNewTrackon` and a `TTrackerListOnline`; the latter shares the three `TStringList`s of the former (`Live`, `Dead`, `Stable`). `DownloadTrackers_All_Live_Stable` downloads, calls `TTrackerListOnline.RebuildIndex` (the lists were refilled in place), calls `UpdateStatusColumn` and shows the status column. `UpdateStatusColumn` only writes the *Online status* cells: the rows and the *Keep* choices of the user stay.
 - Alternating row colour is disabled for a dark theme (`IsDarkTheme`): the text would be invisible on Linux and macOS.
 - `SubmitTrackers` forwards to `TNewTrackon.SubmitTrackers`.
 

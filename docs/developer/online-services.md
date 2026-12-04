@@ -63,22 +63,33 @@ API of <https://newtrackon.com/api/>. The lists are in an array indexed by `TNew
 
 ## `trackerlist_online.pas`: `TTrackerListOnline`
 
-A tiny class that turns three lists into a status.
+A small class that turns three lists into a status.
 
 ```mermaid
 flowchart TD
-    A["TrackerStatus(URL)"] --> S{"in TrackerList_Stable ?"}
-    S -- yes --> R1["tos_stable  ('Stable')"]
-    S -- no --> D{"in TrackerList_Dead ?"}
-    D -- yes --> R2["tos_dead  ('Dead')"]
-    D -- no --> L{"in TrackerList_Live ?"}
-    L -- yes --> R3["tos_live_but_unstable  ('Unstable')"]
-    L -- no --> R4["tos_unknown  ('Unknown')"]
+    A["TrackerStatus(URL)"] --> C{"index current ?"}
+    C -- no --> B["RebuildIndex<br/>add Stable, then Dead, then Live<br/>(a URL keeps the first status)"]
+    C -- yes --> F
+    B --> F{"URL in the sorted index ?<br/>(binary search)"}
+    F -- "Stable" --> R1["tos_stable  ('Stable')"]
+    F -- "Dead" --> R2["tos_dead  ('Dead')"]
+    F -- "Live" --> R3["tos_live_but_unstable  ('Unstable')"]
+    F -- no --> R4["tos_unknown  ('Unknown')"]
 ```
 
 The three lists are *shared pointers* to the lists inside `TNewTrackon` (`TControllerTrackerListOnline` assigns them in its constructor), so a new download updates the status without copying. A list that is `nil` is skipped. `TrackerListOnlineStatusToString` gives the text of the grid.
 
-The order of the checks matters: *Stable* before *Dead* before *Live*.
+The order of the lists matters: *Stable* before *Dead* before *Live*. It is the order in which `RebuildIndex` adds them to the index. The check is `Find` before `AddObject`, because `TStrings.AddObject` on a sorted list with `dupIgnore` overwrites the object of the item that is already there: the last list would win.
+
+**The index.** A row of the grid asks for a status, so a lookup must be cheap: scanning three unsorted lists for every row took about 1 s for 3000 rows and lists of 1500 trackers. `TTrackerListOnline` keeps a private sorted copy (`FIndex`, the status in `Objects[]`). It is not case sensitive, like the lists of `TNewTrackon`, and it has no locale compare (tracker URLs are ASCII). The three lists themselves are never changed or sorted: `StableTrackers` is appended to the memo in the order of the download.
+
+The index is built on the first lookup, and again when it is not current:
+
+| Change of the lists | What happens |
+|:--------------------|:-------------|
+| A list is assigned (`TrackerList_Live := ...`, also `nil`) | The setter marks the index dirty. |
+| A tracker is added to or deleted from a list | The count of a list differs from the count at the last build: rebuilt at the next lookup. A safety net. |
+| The content of a list is **replaced** (a new download) | **Call `RebuildIndex`.** The count can stay the same. `TControllerTrackerListOnline.DownloadTrackers_All_Live_Stable` does it after every download, also a failed one, because the lists are refilled in place. |
 
 ## `ngosang_trackerslist.pas`: `TngosangTrackerList`
 

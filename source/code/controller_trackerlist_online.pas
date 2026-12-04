@@ -82,6 +82,8 @@ end;
 function TControllerTrackerListOnline.DownloadTrackers_All_Live_Stable: boolean;
 begin
   Result := FNewTrackon.Download_All_Live_Stable;
+  //The three lists were refilled in place, also after a failed download.
+  FTrackerListOnline.RebuildIndex;
   //Only the status changes. UpdateView would reset the Keep choices of the user.
   UpdateStatusColumn;
   ShowTrackerStatus(Result);
