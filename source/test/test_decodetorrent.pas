@@ -77,6 +77,8 @@ type
     procedure Test_AnnounceList_Without_Announce;
     procedure Test_AnnounceList_Tier_With_Several_Trackers_Reads_First_Only;
     procedure Test_No_Announce_And_No_AnnounceList;
+    procedure Test_Keys_Are_Case_Sensitive;
+    procedure Test_Info_With_Other_Case_Is_Not_A_Torrent;
     procedure Test_ChangeAnnounce_Replaces_And_Keeps_Keys_Sorted;
     procedure Test_ChangeAnnounceList_One_Tracker_Per_Tier_And_Keys_Sorted;
     procedure Test_ChangeAnnounceList_Empty_Removes_The_List;
@@ -924,6 +926,49 @@ begin
   Check(DecodeTorrentString('d4:info' + INFO_SINGLE_FILE + 'e'),
     'A torrent without trackers must decode');
   CheckEquals(0, FDecodeTorrent.TrackerList.Count, 'Tracker count');
+end;
+
+procedure TTestDecodeTorrent.Test_Keys_Are_Case_Sensitive;
+var
+  Root: TBEncoded;
+begin
+  //'Announce' and 'Comment' are other keys than 'announce' and 'comment': a client does not
+  //read them, so this program must not either.
+  Check(DecodeTorrentString('d8:Announce' + BEncodeString(TRACKER_2) +
+    '7:Comment3:abc4:info' + INFO_SINGLE_FILE + 'e'), 'Can not decode the torrent');
+  CheckEquals(0, FDecodeTorrent.TrackerList.Count, 'Announce is not a tracker');
+  CheckEquals('', FDecodeTorrent.Comment, 'Comment is not the comment');
+
+  //The wrong cased keys are other data of the file: they stay, the new key is separate.
+  Check(FDecodeTorrent.ChangeAnnounce(TRACKER_3), 'Can not add the announce');
+  Root := ParseBEncoded(SaveAndReadBack);
+  try
+    CheckKeysSorted(Root, 'Root');
+    CheckEquals(1, CountKeys(Root, 'Announce'), 'The key Announce must stay');
+    CheckEquals(1, CountKeys(Root, 'announce'), 'There must be a key announce');
+    CheckEquals(TRACKER_2, Root.ListData.FindElement('Announce').StringData,
+      'Wrong Announce');
+    CheckEquals(TRACKER_3, Root.ListData.FindElement('announce').StringData,
+      'Wrong announce');
+  finally
+    Root.Free;
+  end;
+
+  //Removing 'announce' must not remove 'Announce'
+  Check(FDecodeTorrent.RemoveAnnounce, 'Can not remove the announce');
+  Root := ParseBEncoded(SaveAndReadBack);
+  try
+    CheckEquals(1, CountKeys(Root, 'Announce'), 'The key Announce must still be there');
+    CheckEquals(0, CountKeys(Root, 'announce'), 'The key announce must be removed');
+  finally
+    Root.Free;
+  end;
+end;
+
+procedure TTestDecodeTorrent.Test_Info_With_Other_Case_Is_Not_A_Torrent;
+begin
+  CheckFalse(DecodeTorrentString('d4:Info' + INFO_SINGLE_FILE + 'e'),
+    'A key Info is not the key info');
 end;
 
 procedure TTestDecodeTorrent.Test_ChangeAnnounce_Replaces_And_Keeps_Keys_Sorted;

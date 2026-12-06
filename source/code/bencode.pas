@@ -48,13 +48,14 @@ type
     function GetItems(Index: Integer): TBEncodedData;
     procedure SetItems(Index: Integer; AClass: TBEncodedData);
   public
-    function FindElement(Header: UTF8String): TBEncoded;
+    //The key is compared as raw bytes: case sensitive, like the bencode format.
+    function FindElement(const Header: UTF8String): TBEncoded;
     function Add(AClass: TBEncodedData): Integer;
     function Extract(Item: TBEncodedData): TBEncodedData;
     function Remove(AClass: TBEncodedData): Integer;
     function IndexOf(AClass: TBEncodedData): Integer;
 
-    function RemoveElement(Header: UTF8String): integer;//2011-1030
+    function RemoveElement(const Header: UTF8String): integer;//2011-1030
 
     function First: TBEncodedData;
     function Last: TBEncodedData;
@@ -345,13 +346,13 @@ begin
   FFormat := Format;
 end;
 
-function TBEncodedDataList.FindElement(Header: UTF8String): TBEncoded;
+function TBEncodedDataList.FindElement(const Header: UTF8String): TBEncoded;
 var
   i: integer;
 begin
-  Header := LowerCase(Header);
+  //Bencode keys are raw bytes: 'Name' and 'name' are two different keys.
   for i := 0 to Count - 1 do
-    if LowerCase(Items[i].Header) = Header then
+    if Items[i].Header = Header then
     begin
       Result := Items[i].Data;
       Exit;
@@ -385,13 +386,12 @@ begin
   Result := inherited IndexOf(AClass);
 end;
 
-function TBEncodedDataList.RemoveElement(Header: UTF8String): Integer;
+function TBEncodedDataList.RemoveElement(const Header: UTF8String): Integer;
 var
   i: integer;
 begin
-  Header := LowerCase(Header);
   for i := 0 to Count - 1 do
-    if LowerCase(Items[i].Header) = Header then
+    if Items[i].Header = Header then
     begin
       Result := i;
       Remove(Items[i]);//memory will be released.

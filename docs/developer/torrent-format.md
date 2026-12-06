@@ -89,7 +89,7 @@ Safety rules of the parser (a damaged torrent must never crash the program or al
 | Any violation | Raises an exception. `TDecodeTorrent` catches it and reports `False`. |
 
 {: .warning }
-`TBEncodedDataList.FindElement` compares the key **case insensitive** (it lower-cases both sides). Do not rely on it to tell `Name` from `name`.
+`TBEncodedDataList.FindElement` and `RemoveElement` compare the key as **raw bytes**, so they are case sensitive, like the bencode format and the clients: `Name` and `name` are two different keys. A torrent with the key `Announce` has no tracker, and a torrent with `Info` instead of `info` is rejected. When the program writes `announce`, a key `Announce` of the file is not touched.
 
 ## `decodetorrent.pas`
 

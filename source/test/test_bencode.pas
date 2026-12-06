@@ -47,10 +47,11 @@ type
     procedure Test_Decode_Nested_List_In_Dictionary;
     procedure Test_Decode_Round_Trip_Matches_Original;
     procedure Test_Decode_Round_Trip_Preserves_Binary_Bytes;
-    procedure Test_FindElement_Is_Case_Insensitive;
+    procedure Test_FindElement_Is_Case_Sensitive;
     procedure Test_FindElement_Returns_Nil_When_Missing;
     procedure Test_RemoveElement_Removes_Matching_Item;
     procedure Test_RemoveElement_Returns_Index_Of_Later_Item;
+    procedure Test_RemoveElement_Is_Case_Sensitive;
     procedure Test_RemoveElement_Returns_Minus_One_When_Missing;
     procedure Test_Encode_String;
     procedure Test_Encode_Integer;
@@ -268,12 +269,14 @@ begin
   CheckEquals(Original, Output, 'Encoding a decoded binary string must reproduce every byte exactly');
 end;
 
-procedure TTestBEncode.Test_FindElement_Is_Case_Insensitive;
+procedure TTestBEncode.Test_FindElement_Is_Case_Sensitive;
 begin
-  FEncoded := Decode('d3:cow3:mooe');
+  FEncoded := Decode('d3:cow3:moo3:COW4:loude');
 
-  CheckEquals('moo', FEncoded.ListData.FindElement('COW').StringData,
-    'FindElement must ignore case');
+  //Bencode keys are raw bytes, so these are two different keys.
+  CheckEquals('moo', FEncoded.ListData.FindElement('cow').StringData, 'Key cow');
+  CheckEquals('loud', FEncoded.ListData.FindElement('COW').StringData, 'Key COW');
+  CheckNull(FEncoded.ListData.FindElement('Cow'), 'Key Cow does not exist');
 end;
 
 procedure TTestBEncode.Test_FindElement_Returns_Nil_When_Missing;
@@ -298,10 +301,23 @@ procedure TTestBEncode.Test_RemoveElement_Returns_Index_Of_Later_Item;
 begin
   FEncoded := Decode('d3:cow3:moo4:spam4:eggse');
 
-  CheckEquals(1, FEncoded.ListData.RemoveElement('SPAM'), 'Wrong removed index');
+  CheckEquals(1, FEncoded.ListData.RemoveElement('spam'), 'Wrong removed index');
   CheckEquals(1, FEncoded.ListData.Count, 'Element must be removed from the list');
   CheckEquals('moo', FEncoded.ListData.FindElement('cow').StringData,
     'Remaining element must be unaffected');
+end;
+
+procedure TTestBEncode.Test_RemoveElement_Is_Case_Sensitive;
+begin
+  FEncoded := Decode('d3:cow3:moo3:COW4:loude');
+
+  CheckEquals(-1, FEncoded.ListData.RemoveElement('Cow'), 'Key Cow does not exist');
+  CheckEquals(2, FEncoded.ListData.Count, 'Nothing may be removed');
+
+  CheckEquals(1, FEncoded.ListData.RemoveElement('COW'), 'Only the key COW');
+  CheckEquals(1, FEncoded.ListData.Count, 'One element must be left');
+  CheckEquals('moo', FEncoded.ListData.FindElement('cow').StringData,
+    'The key cow must be unaffected');
 end;
 
 procedure TTestBEncode.Test_RemoveElement_Returns_Minus_One_When_Missing;
