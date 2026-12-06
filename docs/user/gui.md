@@ -235,6 +235,8 @@ What happens when you select an item:
 | **Append Stable Trackers (From newTrackon)** | Append all the stable trackers to the *Add new trackers* box (downloads the lists first if needed). |
 | **Upload trackers to newTrackon** | Send the trackers of your torrent files to newTrackon, so they will be tested. Only the trackers that newTrackon does not know yet are sent. The number of sent trackers is shown. |
 
+If a status download fails, an error is shown, the previous online lists are discarded, and the *Online status* column is hidden. The *Keep* checkboxes stay unchanged. *Append Stable Trackers* adds nothing when its required download fails; the text already in the box stays unchanged.
+
 {: .note }
 Trackers from **private** torrents are **never** uploaded: their URL can contain your passkey. This is also the case when the same URL is inside a public torrent. The message tells how many were not sent.
 

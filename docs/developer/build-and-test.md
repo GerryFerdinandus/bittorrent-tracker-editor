@@ -74,7 +74,7 @@ Framework: **FPCUnit** (`consoletestrunner`). The runner `tracker_editor_test.lp
 | `TTestUpdateTorrent` | `test_update_torrent.pas` | `UpdateTorrentFileList` on copies of real torrents. |
 | `TTestTorrentMiscellaneous` | `test_torrent_miscellaneous.pas` | The 8 order modes, URL validation, argument decoder, private trackers, helpers. |
 | `TTestTrackerListOnline` | `test_trackerlist_online.pas` | Tracker status. |
-| `TTestNewTrackon` | `test_newtrackon.pas` | newTrackon (internet, skipped when unreachable). |
+| `TTestNewTrackon` | `test_newtrackon.pas` | newTrackon (internet, skipped when unreachable); offline failures clear previously populated lists and send nothing. |
 | `TTestNgosangTrackersList` | `test_ngosang_trackers_list.pas` | ngosang (internet, skipped when unreachable). |
 | `TTestStartUpParameter` | `test_start_up_parameter.pas` | Starts the real **GUI executable** with parameters (console mode). |
 | `TTestStartUpParameterCli` | `test_start_up_parameter.pas` | Same for `trackereditor_cli`, plus CLI specific tests. |

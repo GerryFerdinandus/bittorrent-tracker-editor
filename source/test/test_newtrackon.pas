@@ -15,6 +15,8 @@ type
   TTestNewTrackon = class(TTestCase)
   private
     FNewTrackon: TNewTrackon;
+    procedure SeedPreviousLists;
+    procedure CheckListsEmpty;
   protected
     procedure SetUp; override;
     procedure TearDown; override;
@@ -26,6 +28,7 @@ type
     procedure Test_Dead_List_Without_All_Trackers_Is_Empty;
     procedure Test_Dead_List_Is_Replaced_Not_Added_To;
     procedure Test_Failed_Download_Is_Reported_And_Gives_No_Dead_List;
+    procedure Test_Failed_Status_Download_Clears_Previous_Lists;
     procedure Test_Failed_Submit_Is_Reported;
   end;
 
@@ -142,10 +145,39 @@ procedure TTestNewTrackon.Test_Failed_Download_Is_Reported_And_Gives_No_Dead_Lis
 begin
   //An invalid IP address fails at once, without waiting for a connection timeout.
   FNewTrackon.BaseURL := 'http://999.999.999.999/';
+  SeedPreviousLists;
 
   CheckFalse(FNewTrackon.DownloadEverything, 'DownloadEverything must fail');
+  CheckListsEmpty;
+end;
+
+procedure TTestNewTrackon.Test_Failed_Status_Download_Clears_Previous_Lists;
+begin
+  FNewTrackon.BaseURL := 'http://999.999.999.999/';
+  SeedPreviousLists;
+
   CheckFalse(FNewTrackon.Download_All_Live_Stable, 'Download_All_Live_Stable must fail');
-  CheckEquals(0, FNewTrackon.TrackerList_Dead.Count, 'There must be no dead list');
+  CheckListsEmpty;
+end;
+
+procedure TTestNewTrackon.SeedPreviousLists;
+begin
+  FNewTrackon.TrackerList_All.Add('udp://old.test:6969/announce');
+  FNewTrackon.TrackerList_Live.Add('udp://old.test:6969/announce');
+  FNewTrackon.TrackerList_Stable.Add('udp://old.test:6969/announce');
+  FNewTrackon.TrackerList_Udp.Add('udp://old.test:6969/announce');
+  FNewTrackon.TrackerList_Http.Add('https://old.test/announce');
+  FNewTrackon.TrackerList_Dead.Add('udp://dead.test:6969/announce');
+end;
+
+procedure TTestNewTrackon.CheckListsEmpty;
+begin
+  CheckEquals(0, FNewTrackon.TrackerList_All.Count, 'No old or partial all list');
+  CheckEquals(0, FNewTrackon.TrackerList_Live.Count, 'No old or partial live list');
+  CheckEquals(0, FNewTrackon.TrackerList_Stable.Count, 'No old or partial stable list');
+  CheckEquals(0, FNewTrackon.TrackerList_Udp.Count, 'No old UDP list');
+  CheckEquals(0, FNewTrackon.TrackerList_Http.Count, 'No old HTTP list');
+  CheckEquals(0, FNewTrackon.TrackerList_Dead.Count, 'No derived dead list');
 end;
 
 procedure TTestNewTrackon.Test_Failed_Submit_Is_Reported;
@@ -154,6 +186,7 @@ var
   TrackersSendCount: integer;
 begin
   FNewTrackon.BaseURL := 'http://999.999.999.999/';
+  FNewTrackon.TrackerList_All.Add('udp://a.test:6969/announce');
   TrackerList := TStringList.Create;
   try
     TrackerList.Add('udp://a.test:6969/announce');
@@ -161,6 +194,8 @@ begin
     CheckFalse(FNewTrackon.SubmitTrackers(TrackerList, TrackersSendCount),
       'A failed submit must be reported');
     CheckEquals(0, TrackersSendCount, 'Nothing was sent');
+    CheckEquals(0, FNewTrackon.TrackerList_All.Count, 'The failed all download must clear old data');
+    CheckEquals(1, TrackerList.Count, 'A failed submit must not change the caller list');
   finally
     TrackerList.Free;
   end;

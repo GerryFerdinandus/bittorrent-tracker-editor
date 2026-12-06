@@ -511,6 +511,8 @@ begin
   begin
     //Download it now.
     MenuItemOnlineCheckDownloadNewTrackonClick(nil);
+    if not FDownloadStatus then
+      Exit;
   end;
 
   //Append all the trackers to MemoNewTrackers

@@ -55,11 +55,13 @@ API of <https://newtrackon.com/api/>. The lists are in an array indexed by `TNew
 
 | Method | Behavior |
 |:-------|:---------|
-| `Download_All_Live_Stable` | Downloads `all`, `stable`, `live` (what the GUI needs), then `CreateTrackerList_Dead`. Stops at the first failure. |
-| `DownloadEverything` | All six lists, in enum order. |
+| `Download_All_Live_Stable` | Downloads `all`, `stable`, `live` (what the GUI needs), then `CreateTrackerList_Dead`. Stops at the first failure and clears every list, including `dead`. |
+| `DownloadEverything` | Downloads the five API lists in enum order, then builds `dead`. Stops at the first failure and clears every list. |
 | `SubmitTrackers(List, out SendCount)` | 1) Downloads `all` again (to compare with the most recent list). 2) Removes the trackers newTrackon already knows. 3) `SendCount` := what is left. 4) If anything is left, `FormPost` to `<BaseURL>add` with `new_trackers=<url>+<url>...` (each URL `HTTPEncode`d, separated by `+`). The result is `True` only for HTTP status **204**. |
 
 **Privacy:** the caller (the form) must build `List` with `GetTrackersForOnlineSubmit`, which removes every tracker that comes from a **private torrent** (`TrackerFromPrivateTorrentsList`): such a URL can contain the user's passkey. This holds even if the same URL is also in a public torrent. The form reports how many URLs were not sent.
+
+A failed individual GET clears its target list. A failed batch also clears lists not attempted yet and any successful partial results, so old and new status data cannot be mixed. Lists are cleared in place to preserve the pointers shared with `TTrackerListOnline`. If the `all` GET in `SubmitTrackers` fails, `TrackerList_All` is cleared, the method returns `False` with `SendCount = 0`, and no deduplication or POST takes place.
 
 ## `trackerlist_online.pas`: `TTrackerListOnline`
 
@@ -89,7 +91,7 @@ The index is built on the first lookup, and again when it is not current:
 |:--------------------|:-------------|
 | A list is assigned (`TrackerList_Live := ...`, also `nil`) | The setter marks the index dirty. |
 | A tracker is added to or deleted from a list | The count of a list differs from the count at the last build: rebuilt at the next lookup. A safety net. |
-| The content of a list is **replaced** (a new download) | **Call `RebuildIndex`.** The count can stay the same. `TControllerTrackerListOnline.DownloadTrackers_All_Live_Stable` does it after every download, also a failed one, because the lists are refilled in place. |
+| The content of a list is **replaced** (a new download) | **Call `RebuildIndex`.** The count can stay the same. `TControllerTrackerListOnline.DownloadTrackers_All_Live_Stable` does it after every download: the lists are refilled on success or cleared on failure. |
 
 ## `ngosang_trackerslist.pas`: `TngosangTrackerList`
 

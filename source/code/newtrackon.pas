@@ -32,6 +32,7 @@ type
     FTRackerList: array [TNewTrackon_List] of TStringList;
     FBaseURL: string;
 
+    procedure ClearTrackerLists;
     function DownloadTracker(NewTrackon_List: TNewTrackon_List): boolean;
   public
     //Folder URL of the API. Only changed to test a failing download.
@@ -98,6 +99,13 @@ const
 
 { TNewTrackon }
 
+procedure TNewTrackon.ClearTrackerLists;
+var
+  i: TNewTrackon_List;
+begin
+  for i in TNewTrackon_List do
+    FTrackerList[i].Clear;
+end;
 
 procedure TNewTrackon.CreateTrackerList_Dead;
 begin
@@ -132,6 +140,7 @@ begin
     Result := True;
   except
     //No OpenSSL or web server is down
+    FTrackerList[NewTrackon_List].Clear;
     Result := False;
   end;
 
@@ -148,7 +157,10 @@ begin
   begin
     Result := DownloadTracker(i);
     if not Result then
+    begin
+      ClearTrackerLists;
       Exit;
+    end;
   end;
 
   CreateTrackerList_Dead;
@@ -167,7 +179,9 @@ begin
   end;
 
   if Result then
-    CreateTrackerList_Dead;
+    CreateTrackerList_Dead
+  else
+    ClearTrackerLists;
 end;
 
 function TNewTrackon.SubmitTrackers(TrackerList: TStringList;
