@@ -331,16 +331,20 @@ begin
   FFilenameTorrent := Filename;
   //Load torrent file in FMemoryStream. This will be process by DecodeTorrent();
   try
-    //Support FilenameTorrent with unicode.
-    S := TFileStream.Create(FilenameTorrent, fmOpenRead or fmShareDenyWrite);
     try
-      FMemoryStream.LoadFromStream(S);
-    finally
-      S.Free;
+      //Support FilenameTorrent with unicode.
+      S := TFileStream.Create(FilenameTorrent, fmOpenRead or fmShareDenyWrite);
+      try
+        FMemoryStream.LoadFromStream(S);
+      finally
+        S.Free;
+      end;
+      Result := DecodeTorrent();
+    except
+      Result := False;
     end;
-    Result := DecodeTorrent();
-  except
-    Result := False;
+  finally
+    FMemoryStream.Clear;
   end;
   //Nothing of a torrent that failed to decode may be used or saved.
   if not Result then
@@ -352,12 +356,16 @@ begin
   ResetDecodedState;
   //copy Stream -> FMemoryStream
   try
+    try
+      FMemoryStream.Clear;
+      Stream.Seek(0, soBeginning);
+      FMemoryStream.LoadFromStream(Stream);
+      Result := DecodeTorrent();
+    except
+      Result := False;
+    end;
+  finally
     FMemoryStream.Clear;
-    Stream.Seek(0, soBeginning);
-    FMemoryStream.LoadFromStream(Stream);
-    Result := DecodeTorrent();
-  except;
-    Result := False;
   end;
   if not Result then
     ResetDecodedState;

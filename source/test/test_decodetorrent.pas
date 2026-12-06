@@ -64,6 +64,7 @@ type
     procedure Test_Empty_Announce_Is_Not_A_Tracker;
     procedure Test_Empty_Or_Non_String_Tier_Tracker_Is_Skipped;
     procedure Test_Failed_Decode_Clears_Previous_Torrent_State;
+    procedure Test_Decode_Releases_Raw_Buffer;
     procedure Test_New_Object_Has_Unknown_Version;
     procedure Test_RoundTrip_Real_Torrent_Files_Are_Identical;
     procedure Test_RoundTrip_V2_And_Hybrid_Are_Identical;
@@ -623,6 +624,73 @@ begin
   CheckEquals('udp://tracker.test/announce', FDecodeTorrent.TrackerList[0],
     'Wrong first tracker');
   CheckEquals(TRACKER_B, FDecodeTorrent.TrackerList[1], 'Wrong second tracker');
+end;
+
+procedure TTestDecodeTorrent.Test_Decode_Releases_Raw_Buffer;
+const
+  PAYLOAD_SIZE = 4 * 1024 * 1024 div 20 * 20;
+var
+  Torrent, Input: UTF8String;
+  Stream: TMemoryStream;
+  FileStream: TFileStream;
+  FileName, Context: string;
+  HeapBefore, HeapGrowth, MaxGrowth: int64;
+  FromFile, Valid: boolean;
+begin
+  Torrent := BuildTorrent('d6:lengthi1024e4:name8:test.bin12:piece lengthi16384e6:pieces' +
+    BEncodeString(StringOfChar('A', PAYLOAD_SIZE)) + 'e');
+  FileName := GetTempFileName(GetTempDir, 'buffer');
+  Stream := TMemoryStream.Create;
+  try
+    for FromFile := False to True do
+      for Valid := False to True do
+      begin
+        FreeAndNil(FDecodeTorrent);
+        FDecodeTorrent := TDecodeTorrent.Create;
+        if Valid then
+          Input := Torrent
+        else
+          Input := Copy(Torrent, 1, Length(Torrent) - 1);
+        Stream.Clear;
+        Stream.WriteBuffer(Input[1], Length(Input));
+        if FromFile then
+        begin
+          FileStream := TFileStream.Create(FileName, fmCreate);
+          try
+            Stream.SaveToStream(FileStream);
+          finally
+            FileStream.Free;
+          end;
+        end;
+
+        Context := 'FromFile=' + BoolToStr(FromFile, True) +
+          ', Valid=' + BoolToStr(Valid, True);
+        HeapBefore := GetFPCHeapStatus.CurrHeapUsed;
+        if FromFile then
+          CheckEquals(Valid, FDecodeTorrent.DecodeTorrent(FileName), Context)
+        else
+          CheckEquals(Valid, FDecodeTorrent.DecodeTorrent(Stream), Context);
+        HeapGrowth := int64(GetFPCHeapStatus.CurrHeapUsed) - HeapBefore;
+        //The tree owns one copy of pieces; no second copy of the raw input may stay.
+        if Valid then
+          MaxGrowth := PAYLOAD_SIZE + PAYLOAD_SIZE div 2
+        else
+          MaxGrowth := PAYLOAD_SIZE div 2;
+        Check(HeapGrowth < MaxGrowth,
+          Context + ': retained heap grew by ' + IntToStr(HeapGrowth) + ' bytes');
+        CheckEquals(int64(Length(Input)), Stream.Size,
+          Context + ': caller stream must stay intact');
+        if Valid then
+          CheckEquals(Torrent, SaveAndReadBack, Context + ': saved bytes changed');
+        Check(DecodeTorrentString(BuildTorrent(INFO_SINGLE_FILE)),
+          Context + ': object must support another decode');
+        CheckEquals(INFO_HASH_SINGLE_FILE, FDecodeTorrent.InfoHash_V1,
+          Context + ': lazy hash must work after another decode');
+      end;
+  finally
+    Stream.Free;
+    DeleteFile(FileName);
+  end;
 end;
 
 procedure TTestDecodeTorrent.Test_Failed_Decode_Clears_Previous_Torrent_State;

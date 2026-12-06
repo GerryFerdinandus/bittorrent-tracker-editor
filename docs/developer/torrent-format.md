@@ -107,7 +107,7 @@ flowchart TD
     R --> L["Load the file in FMemoryStream<br/>(fmShareDenyWrite, UTF-8 file name)"]
     L --> P["TBEncoded.Create(stream)"]
     P --> D{"root is a dictionary<br/>and has an 'info' dictionary ?"}
-    D -- no --> X["return False<br/>ResetDecodedState"]
+    D -- no --> X["ResetDecodedState"]
     D -- yes --> V1{"'info.pieces' present?"}
     V1 -- yes --> H1["TorrentVersion = tv_V1"]
     V1 -- no --> V2
@@ -129,7 +129,9 @@ flowchart TD
     F -- "tv_unknown" --> O["GetOneFileTorrent<br/>('info.length' = one file torrent, V1)"]
     O -- found --> OK["read: created by, creation date, comment,<br/>name, piece length, private, source, meta version"]
     O -- "not found" --> X
-    OK --> Z["return True"]
+    OK --> C["Clear FMemoryStream<br/>(release the raw-file buffer)"]
+    X --> C
+    C --> Z["return True / False"]
 ```
 
 Facts to remember:
@@ -138,6 +140,7 @@ Facts to remember:
 - **Info hash:** SHA1 (`SHA1` unit of FPC) of the *re-encoded* `info` dictionary for V1, SHA256 (`DCPsha256` from the submodule) for V2. Because `Encode` keeps the order of keys, this equals the hash of the original bytes for a normal torrent.
 - **The hash is lazy.** A decode only sets `FInfoHashDirty`, and so do `RemovePrivateTorrentFlag`, `InfoSourceRemove` and friends. The `InfoHash_V1` / `InfoHash_V2` getters call `RefreshInfoHashes`, which encodes `info` once and calculates both hashes only when someone reads them. Console mode and the update of the torrent files never read them: hashing a big `info` costs more than the decode itself.
 - **A failed decode resets everything** (`ResetDecodedState`). There is never a half decoded torrent, and no pointer into a freed tree.
+- **The raw-file buffer is temporary.** Both `DecodeTorrent` overloads clear `FMemoryStream` in `finally`, also after a read or parse failure. This releases its allocated memory; only the bencode tree and decoded properties stay. The caller's stream is not cleared or freed. Saving and lazy hashes use the tree, not the raw buffer.
 - **The file list** is only for display: file names, lengths, the total size (padding files are not counted) and the padding flag. It is not used for the tracker update.
 - A torrent without any file list and without `info.length` is rejected.
 
