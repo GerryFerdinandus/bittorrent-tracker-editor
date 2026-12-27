@@ -17,7 +17,7 @@ jobs:
       with:
         submodules: true
 
-    - uses: snapcore/action-build@v1
+    - uses: canonical/action-build@v1
 
     - name: Upload Artifact
       if: ${{ github.actor != 'dependabot[bot]' || (github.event_name != 'push' && github.event_name != 'pull_request') }}
