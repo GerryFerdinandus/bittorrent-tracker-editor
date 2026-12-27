@@ -6,7 +6,7 @@
 
 
 # https://docs.github.com/en/actions/tutorials/create-actions/create-a-composite-action
-name: 'Install Lazaurus IDE'
+name: 'Install Lazarus IDE'
 description: 'download and build lazbuild'
 
 inputs:
@@ -23,7 +23,7 @@ runs:
     - name: Install Lazarus IDE (Windows)
       if: runner.os == 'Windows'
       run: |
-        winget install lazarus --disable-interactivity --accept-source-agreements --silent
+        winget install -e --id Lazarus.Lazarus --disable-interactivity --accept-source-agreements --silent
         echo 'c:/lazarus' >> $GITHUB_PATH
       shell: pwsh
 
