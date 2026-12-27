@@ -29,6 +29,8 @@ parts:
       - curl
       - build-essential
       - fpc
+      - libgl-dev
+      - libopengl-dev
       - libxkbcommon-dev
 
     build-environment:

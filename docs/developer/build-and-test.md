@@ -129,7 +129,7 @@ Notes: `TTestStartUpParameter` runs only the console mode, so no X server/`DISPL
 | `cicd_ubuntu.yaml` | Linux zips for **gtk2, gtk3, qt5, qt6** (amd64), **AppImage** (amd64 and arm64, with `linuxdeploy`), **CLI** zips (amd64 and arm64) | Runs the tests (GUI builds under `xvfb-run`); the AppImage is tested as `enduser/trackereditor`; the CLI job runs only `TTestStartUpParameterCli`. |
 | `cicd_macos.yaml` | macOS universal app (x86_64 + aarch64), dmg | Cocoa. **No CLI build job.** |
 | `ci_freebsd.yaml` | FreeBSD | Uses `gmake test-build` / `gmake test-run`. |
-| `snap.yml` | Snap (amd64) | `snap/snapcraft.yaml`. |
+| `snap.yml` | Snap (amd64) | `snap/snapcraft.yaml` installs `libgl-dev` and `libopengl-dev` to build the Qt6 bindings. |
 
 The release zips contain `enduser/*.txt` and `enduser/*.svg`. That is how `readme.txt`, `add_trackers.txt`, `remove_trackers.txt` and `tracker-order-modes.svg` reach the user. The svg is stored only in `docs/assets/`: the Windows and Linux workflows copy it to `enduser/` just before the zip step. The workflows delete `console_log.txt` and `export_trackers.txt` and `git restore` the two preset `.txt` files first, so that test runs do not leak into the zip.
 
