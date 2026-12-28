@@ -1,5 +1,6 @@
 name: bittorrent-tracker-editor
 adopt-info: mainprogram
+contact: https://github.com/GerryFerdinandus/bittorrent-tracker-editor/issues
 icon: metainfo/io.github.gerryferdinandus.bittorrent-tracker-editor.png
 
 base: core24
@@ -22,18 +23,49 @@ apps:
       - removable-media
 
 parts:
+  fpc_homebrew: # Free Pascal compiler from Homebrew. Homebrew is installed only when it is not present.
+    plugin: nil
+    source: .
+    build-packages:
+      - curl
+      - git
+      - procps
+      - file
+    build-environment:
+      - HOMEBREW_PREFIX: "/home/linuxbrew/.linuxbrew"
+      - HOMEBREW_NO_AUTO_UPDATE: "1"
+      - HOMEBREW_NO_ANALYTICS: "1"
+      - HOMEBREW_NO_ENV_HINTS: "1"
+    override-build: |
+      # Homebrew refuses to run as root (snapcraft builds as root).
+      # Use a normal user that owns the Homebrew prefix. Not part of the snap.
+      if ! command -v brew >/dev/null 2>&1 && [ ! -x "$HOMEBREW_PREFIX/bin/brew" ]; then
+        id brewuser >/dev/null 2>&1 || useradd --create-home --shell /bin/bash brewuser
+        mkdir -p "$HOMEBREW_PREFIX"
+        chown -R brewuser:brewuser /home/linuxbrew
+        curl -fsSL -o /tmp/brew-install.sh https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh
+        chmod 755 /tmp/brew-install.sh
+        cd /home/brewuser
+        su brewuser -c "NONINTERACTIVE=1 /bin/bash /tmp/brew-install.sh"
+      fi
+      id brewuser >/dev/null 2>&1 || useradd --create-home --shell /bin/bash brewuser
+      cd /home/brewuser
+      su brewuser -c "$HOMEBREW_PREFIX/bin/brew install fpc"
+      "$HOMEBREW_PREFIX/bin/fpc" -iV
+
   build_lazarus:
+    after: [fpc_homebrew]
     source: .
     plugin: nil
     build-packages:
       - curl
       - build-essential
-      - fpc
       - libgl-dev
       - libopengl-dev
       - libxkbcommon-dev
 
     build-environment:
+      - PATH: "/home/linuxbrew/.linuxbrew/bin${PATH:+:$PATH}"
       - LAZARUS_URL_TAR_GZ: "https://github.com/GerryFerdinandus/bittorrent-tracker-editor/releases/download/V1.32.0/lazarus.tar.gz"
       - LAZARUS_QT_VERSION: "6"
       - LIB_DIR: "/usr/lib/$CRAFT_ARCH_TRIPLET_BUILD_FOR"
@@ -65,6 +97,8 @@ parts:
       source: .
       plugin: nil
       parse-info: [metainfo/io.github.gerryferdinandus.bittorrent-tracker-editor.metainfo.xml]
+      build-environment:
+        - PATH: "/home/linuxbrew/.linuxbrew/bin${PATH:+:$PATH}"
       override-build: |
         make gui WIDGETSET=qt6
         install enduser/trackereditor $CRAFT_PART_INSTALL/

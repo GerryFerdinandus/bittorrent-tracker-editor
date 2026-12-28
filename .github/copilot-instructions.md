@@ -100,6 +100,21 @@ Notes:
 - The integration tests (`TTestStartUpParameter*`) run in their own temp folder, with a copy of the program and a copy of `test_torrent/*.torrent`. They do not change the files of the project (macOS: the txt files are in `~/.config/trackereditor/`). Only `-TEST_SSL` uses the program in `enduser/`, because the copy has no DLL files. The program is started with the work folder as current directory, because an AppImage reads and writes the txt files in `$OWD` (the working directory at launch), not next to itself; CI tests the AppImage as `enduser/trackereditor`. The paths in their command lines are quoted (`QuoteParameter`), so a path with spaces works. The V2 and hybrid test torrents have no trackers: a test that needs trackers inside the torrent must fill them first.
 - `TTestNewTrackon`, `TTestNgosangTrackersList` and the `TTestStartUpParameter*` mode tests download from the internet and are skipped (`Ignore`) when the server is unreachable. The API clients have a `BaseURL` property: set it to `http://999.999.999.999/` to test a failing download offline, it fails at once.
 
+### Building the snap via WSL
+
+`snap/snapcraft.yaml` can be built in WSL (the first build takes 10-20 minutes: it downloads the base image, the KDE Qt6 SDK and the Lazarus source, and compiles `libQt6Pas`). Run from the project root, as root, with the LXD daemon started in the same `wsl.exe` call as the build (the daemon does not survive between separate calls):
+
+```powershell
+wsl.exe -u root -e bash -lc 'snap start lxd.daemon; sleep 3; cd /mnt/f/github_project/lazarus/bittorrent-tracker-editor && snapcraft pack --verbosity verbose'
+```
+
+- Use single quotes around the bash script: PowerShell expands `$(...)` in double quotes.
+- Do not use `--destructive-mode`: it is refused when Ubuntu Pro is attached to the WSL distro.
+- As a normal user LXD gives `permission denied` on its socket (`sudo` needs a password), so run as root (`-u root`).
+- `Incompatible base detected: instance is marked as not setup` is a stale half-created instance from an earlier failed run: `snapcraft clean`, then delete the leftovers with `lxc ls --project snapcraft` / `lxc delete --project snapcraft <name> --force`.
+- The result `bittorrent-tracker-editor_<version>_amd64.snap` is written in the project root (git ignored via `*.snap`): delete it after testing.
+- `snap/snapcraft.yaml` gets the Free Pascal compiler from Homebrew (part `fpc_homebrew`), not from apt. Homebrew is installed only when `brew` is missing, and it must run as the non-root user `brewuser` (it refuses root), which owns `/home/linuxbrew`. Later parts need `/home/linuxbrew/.linuxbrew/bin` first in `PATH` (`build-environment`). Keep `docs/developer/build-and-test.md` in sync when this changes.
+
 ## Conventions
 
 - Test framework: FPCUnit. Test files live in `source/test/`, test project in `source/project/unit_test/`.

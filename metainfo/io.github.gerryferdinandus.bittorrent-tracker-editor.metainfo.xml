@@ -11,6 +11,8 @@
 
   <url type="homepage">https://github.com/GerryFerdinandus/bittorrent-tracker-editor</url>
   <url type="bugtracker">https://github.com/GerryFerdinandus/bittorrent-tracker-editor/issues</url>
+  <url type="vcs-browser">https://github.com/GerryFerdinandus/bittorrent-tracker-editor</url>
+  <url type="contact">https://github.com/GerryFerdinandus/bittorrent-tracker-editor/issues</url>
 
   <content_rating type="oars-1.1" />
 

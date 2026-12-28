@@ -121,6 +121,22 @@ Rules for tests:
 
 Notes: `TTestStartUpParameter` runs only the console mode, so no X server/`DISPLAY` is needed. In PowerShell do not put `$variable` inside the double-quoted `bash -lc "..."` string. The Linux build leaves ELF binaries (no extension) in `enduser/` and `lib/*/x86_64-linux/`: delete them after testing.
 
+### Build the snap from a Windows machine (WSL)
+
+`snap/snapcraft.yaml` can be built in WSL. The first build takes 10-20 minutes: it downloads the base image, the KDE Qt6 SDK and the Lazarus source, installs Homebrew with the Free Pascal compiler, and compiles `libQt6Pas`. Start the LXD daemon in the same `wsl.exe` call as the build, because the daemon does not survive between separate calls:
+
+```powershell
+wsl.exe -u root -e bash -lc 'snap start lxd.daemon; sleep 3; cd /mnt/f/github_project/lazarus/bittorrent-tracker-editor && snapcraft pack --verbosity verbose'
+```
+
+- Use single quotes: PowerShell expands `$(...)` in double quotes.
+- Run as root (`-u root`). As a normal user LXD gives `permission denied` on its socket.
+- Do not use `--destructive-mode`: it is refused when Ubuntu Pro is attached to the WSL distro.
+- `Incompatible base detected: instance is marked as not setup` is a half-created instance of an earlier failed run. Run `snapcraft clean` and delete the leftovers with `lxc delete --project snapcraft <name> --force`.
+- The result `bittorrent-tracker-editor_<version>_amd64.snap` is written in the project root. It is git ignored (`*.snap`): delete it after testing.
+
+Homebrew refuses to run as root, and Snapcraft builds as root. Therefore the `fpc_homebrew` part installs Homebrew (only when `brew` is not found) and `fpc` as a normal user `brewuser` that owns `/home/linuxbrew`. The later parts put `/home/linuxbrew/.linuxbrew/bin` first in `PATH`. Homebrew is not part of the final snap.
+
 ## CI/CD (`.github/workflows/`)
 
 | Workflow | Builds | Notes |
@@ -129,7 +145,7 @@ Notes: `TTestStartUpParameter` runs only the console mode, so no X server/`DISPL
 | `cicd_ubuntu.yaml` | Linux zips for **gtk2, gtk3, qt5, qt6** (amd64), **AppImage** (amd64 and arm64, with `linuxdeploy`), **CLI** zips (amd64 and arm64) | Runs the tests (GUI builds under `xvfb-run`); the AppImage is tested as `enduser/trackereditor`; the CLI job runs only `TTestStartUpParameterCli`. |
 | `cicd_macos.yaml` | macOS universal app (x86_64 + aarch64), dmg | Cocoa. **No CLI build job.** |
 | `ci_freebsd.yaml` | FreeBSD | Uses `gmake test-build` / `gmake test-run`. |
-| `snap.yml` | Snap (amd64) | `snap/snapcraft.yaml` installs `libgl-dev` and `libopengl-dev` to build the Qt6 bindings. |
+| `snap.yml` | Snap (amd64) | `snap/snapcraft.yaml` installs the Free Pascal compiler from Homebrew (part `fpc_homebrew`, Homebrew is installed when missing) and `libgl-dev` and `libopengl-dev` to build the Qt6 bindings. |
 
 The release zips contain `enduser/*.txt` and `enduser/*.svg`. That is how `readme.txt`, `add_trackers.txt`, `remove_trackers.txt` and `tracker-order-modes.svg` reach the user. The svg is stored only in `docs/assets/`: the Windows and Linux workflows copy it to `enduser/` just before the zip step. The workflows delete `console_log.txt` and `export_trackers.txt` and `git restore` the two preset `.txt` files first, so that test runs do not leak into the zip.
 
