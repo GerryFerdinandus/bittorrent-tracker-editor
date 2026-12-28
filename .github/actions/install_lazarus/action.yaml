@@ -33,11 +33,26 @@ runs:
         echo 'c:/lazarus' >> $GITHUB_PATH
       shell: bash
 
-    - name: Install fpc (Linux)
+    - name: Install fpc with Homebrew (Linux)
       if: runner.os == 'Linux'
+      env:
+        HOMEBREW_NO_AUTO_UPDATE: "1"
+        HOMEBREW_NO_ANALYTICS: "1"
+        HOMEBREW_NO_ENV_HINTS: "1"
       run: |
         sudo apt-get update
-        sudo apt-get install -y fpc
+        BREW_BIN=/home/linuxbrew/.linuxbrew/bin
+        # Homebrew is on most GitHub hosted Ubuntu runners. Install it silently when it is missing.
+        if ! command -v brew >/dev/null 2>&1 && [ ! -x "$BREW_BIN/brew" ]; then
+          NONINTERACTIVE=1 /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+        fi
+        if [ -x "$BREW_BIN/brew" ]; then
+          export PATH="$BREW_BIN:$PATH"
+          # Make the Homebrew programs (fpc) available for the next steps.
+          echo "$BREW_BIN" >> $GITHUB_PATH
+        fi
+        brew install fpc
+        fpc -iV
       shell: bash
 
     - name: Install dependency for gtk2

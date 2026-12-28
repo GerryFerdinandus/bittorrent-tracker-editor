@@ -142,7 +142,7 @@ Homebrew refuses to run as root, and Snapcraft builds as root. Therefore the `fp
 | Workflow | Builds | Notes |
 |:---------|:-------|:------|
 | `cicd_windows.yaml` | Windows amd64 | `make test-build`, `make test-run`, zip with `enduser\*.txt`, `*.svg`, `*.exe`, `*.dll`. |
-| `cicd_ubuntu.yaml` | Linux zips for **gtk2, gtk3, qt5, qt6** (amd64), **AppImage** (amd64 and arm64, with `linuxdeploy`), **CLI** zips (amd64 and arm64) | Runs the tests (GUI builds under `xvfb-run`); the AppImage is tested as `enduser/trackereditor`; the CLI job runs only `TTestStartUpParameterCli`. |
+| `cicd_ubuntu.yaml` | Linux zips for **gtk2, gtk3, qt5, qt6** (amd64), **AppImage** (amd64 and arm64, with `linuxdeploy`), **CLI** zips (amd64 and arm64) | Runs the tests (GUI builds under `xvfb-run`); the AppImage is tested as `enduser/trackereditor`; the CLI job runs only `TTestStartUpParameterCli`. The Free Pascal compiler comes from Homebrew (`brew install fpc`, in `.github/actions/install_lazarus`; Homebrew is installed when the runner has none). |
 | `cicd_macos.yaml` | macOS universal app (x86_64 + aarch64), dmg | Cocoa. **No CLI build job.** |
 | `ci_freebsd.yaml` | FreeBSD | Uses `gmake test-build` / `gmake test-run`. |
 | `snap.yml` | Snap (amd64) | `snap/snapcraft.yaml` installs the Free Pascal compiler from Homebrew (part `fpc_homebrew`, Homebrew is installed when missing) and `libgl-dev` and `libopengl-dev` to build the Qt6 bindings. |
