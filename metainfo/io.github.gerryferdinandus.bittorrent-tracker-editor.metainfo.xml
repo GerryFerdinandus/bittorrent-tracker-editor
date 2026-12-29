@@ -2,8 +2,10 @@
 <component type="desktop-application">
   <id>io.github.gerryferdinandus.bittorrent-tracker-editor</id>
   <name>bittorrent-tracker-editor</name>
-  <summary>Add or remove tracker from torrent files.</summary>
-  <developer_name>Gerry Ferdinandus</developer_name>
+  <summary>Add or remove tracker from torrent files</summary>
+  <developer id="io.github.gerryferdinandus">
+    <name>Gerry Ferdinandus</name>
+  </developer>
   <launchable type="desktop-id">io.github.gerryferdinandus.bittorrent-tracker-editor.desktop</launchable>
 
   <metadata_license>CC0-1.0</metadata_license>
@@ -16,7 +18,15 @@
 
   <content_rating type="oars-1.1" />
 
+  <requires>
+    <control>keyboard</control>
+    <control>pointing</control>
+  </requires>
+
   <description>
+    <p>
+      Edit the tracker list of one torrent file or of a whole folder of torrent files at once. BitTorrent V1, V2 and hybrid torrents are supported.
+    </p>
     <p>
       Warning: There is no backup function in this software. Use it at your own risk.
     </p>
